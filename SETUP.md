@@ -8,7 +8,8 @@ and is edited in the Studio embedded at **`/edit`** (https://me.shuili.dev/edit)
   links (preset or uploaded icons); every UI string on the site.
 - **個人資料** — home page heading, tags, intro, email, bio, résumé, skills,
   experience.
-- **文章** — blog posts (title, summary, tags, cover, 3D model, body).
+- **文章** — blog posts (title, summary, tags, and a Markdown body per
+  language — drag or paste images and `.glb`/`.gltf` models into the editor).
 
 Every text field has an English and a 中文 version. **Content left blank is not
 shown** — there is no placeholder content. Only interface strings (section
@@ -49,8 +50,26 @@ Open https://me.shuili.dev/edit (or http://localhost:3000/edit with
 switched between 繁體中文 and English from the user menu.
 
 Social links accept a URL (`https://…`) or a plain email address, which becomes
-a `mailto:` link. Embed a **3D model** block in a post body and upload a `.glb`,
-or set the post's 3D model field.
+a `mailto:` link.
+
+Post bodies are **Markdown** (GitHub-flavoured; raw HTML isn't rendered). Drag
+or paste an image or a `.glb`/`.gltf` file into the editor and it uploads and
+inserts `![](url)` at the cursor. A model URL renders as a 3D viewer, and the
+text in the brackets — `![說明](url)` — becomes its caption.
+
+### Converting posts written before Markdown
+
+Older posts keep their old fields (cover, rich-text body, 3D models, section
+order) under a collapsed "舊版內容" group and still render from them until the
+Markdown body is filled in. To convert them all at once, create a token with
+Editor rights at sanity.io/manage → API → Tokens, then:
+
+```bash
+SANITY_WRITE_TOKEN=xxx npx tsx scripts/migrate-to-markdown.ts          # dry run, prints the Markdown
+SANITY_WRITE_TOKEN=xxx npx tsx scripts/migrate-to-markdown.ts --write  # save it
+```
+
+Posts that already have Markdown are skipped; old fields are left untouched.
 
 ## 4. Deploy the site to Cloudflare Pages
 

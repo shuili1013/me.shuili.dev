@@ -4,6 +4,7 @@ import { defineConfig } from "sanity";
 import { structureTool } from "sanity/structure";
 import { visionTool } from "@sanity/vision";
 import { zhHantLocale } from "@sanity/locale-zh-hant";
+import { markdownSchema } from "sanity-plugin-markdown";
 import { CogIcon, DocumentTextIcon, UserIcon } from "@sanity/icons";
 import { schemaTypes } from "./src/sanity/schemas";
 import { projectId, dataset } from "./src/sanity/env";
@@ -50,6 +51,7 @@ export default defineConfig({
             S.documentTypeListItem("post").title("文章").icon(DocumentTextIcon),
           ]),
     }),
+    markdownSchema(),
     visionTool(),
     zhHantLocale(),
   ],

@@ -2,7 +2,6 @@ import { defineArrayMember, defineField, defineType } from "sanity";
 import type { SanityDocument } from "sanity";
 import {
   SectionOrderInput,
-  defaultSections,
   sectionTitles,
 } from "../components/SectionOrderInput";
 import type { PostSection } from "../types";
@@ -11,6 +10,18 @@ export const post = defineType({
   name: "post",
   title: "文章",
   type: "document",
+  fieldsets: [
+    {
+      name: "legacy",
+      title: "舊版內容（已轉成 Markdown 的文章可以忽略）",
+      description:
+        "改用 Markdown 之前的欄位。「內文（Markdown）」有內容時，網站只顯示 Markdown；兩種語言都空白時才會顯示這裡的舊內容。",
+      options: { collapsible: true, collapsed: true },
+      // Only shown on posts that still have old content.
+      hidden: ({ document }) =>
+        !document?.body && !document?.cover && !document?.models,
+    },
+  ],
   fields: [
     defineField({
       name: "title",
@@ -76,10 +87,19 @@ export const post = defineType({
           },
         }),
       ],
-      initialValue: defaultSections,
       components: { input: SectionOrderInput },
+      fieldset: "legacy",
+      hidden: true,
     }),
     defineField({
+      name: "content",
+      title: "內文（Markdown）",
+      description:
+        "像 HackMD 一樣用 Markdown 寫。圖片、.glb / .gltf 模型直接拖進編輯器（或貼上）就會上傳並插入在游標位置；![說明](網址) 方括號裡的文字會顯示成模型的說明。",
+      type: "localeMarkdown",
+    }),
+    defineField({
+      fieldset: "legacy",
       name: "cover",
       title: "封面圖",
       description: "在文章頁的位置由「內容順序」決定。",
@@ -87,6 +107,7 @@ export const post = defineType({
       options: { hotspot: true },
     }),
     defineField({
+      fieldset: "legacy",
       name: "models",
       title: "3D 模型（可多個）",
       description:
@@ -126,7 +147,12 @@ export const post = defineType({
         }),
       ],
     }),
-    defineField({ name: "body", title: "內文", type: "localePortableText" }),
+    defineField({
+      fieldset: "legacy",
+      name: "body",
+      title: "內文（舊版）",
+      type: "localePortableText",
+    }),
   ],
   orderings: [
     {

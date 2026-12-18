@@ -321,6 +321,7 @@ export async function getAllSlugs(): Promise<string[]> {
 }
 
 interface RawPost extends RawPostMeta {
+  content?: { en?: string | null; "zh-TW"?: string | null } | null;
   models?: { src?: string | null; caption?: L | null }[] | null;
   sections?: (string | null)[] | null;
   body?: {
@@ -361,6 +362,7 @@ export async function getPost(
         []
       ),
       "sections": sections[].kind,
+      content${LOC},
       ${BODY_PROJECTION}
     }`,
     { slug },
@@ -369,6 +371,8 @@ export async function getPost(
   const body = raw.body?.[locale];
   return {
     ...toMeta(raw, locale),
+    markdown:
+      raw.content?.[locale]?.trim() || raw.content?.en?.trim() || "",
     models: (raw.models ?? [])
       .filter((m) => m?.src)
       .map((m) => ({ src: m.src!, caption: t(m.caption, locale).trim() })),

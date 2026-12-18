@@ -124,7 +124,12 @@ export const postSections = ["cover", "body", "models"] as const;
 export type PostSection = (typeof postSections)[number];
 
 export interface Post extends PostMeta {
-  /** 3D models, in order. */
+  /**
+   * Markdown body for this locale (falls back to English). When empty the
+   * post predates Markdown and the legacy fields below are rendered instead.
+   */
+  markdown: string;
+  /** Legacy: 3D models, in order. */
   models: PostModel[];
   body: PortableTextBlock[];
   /** Order of cover / body / models on the post page; always all three. */

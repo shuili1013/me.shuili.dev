@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getAllSlugs, getPost } from "@/sanity/queries";
 import { isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { MarkdownBody } from "@/components/MarkdownBody";
 import { ModelViewer } from "@/components/ModelViewer";
 import { PortableBody } from "@/components/PortableBody";
 import { Scramble } from "@/components/Scramble";
@@ -74,42 +75,49 @@ export default async function PostPage({
         </div>
       </header>
 
-      {/* Cover, body and models in the order set in the Studio. */}
-      {post.sections.map((section) => {
-        switch (section) {
-          case "cover":
-            return post.cover ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={section}
-                src={`${post.cover}?w=1200&fit=max&auto=format`}
-                alt=""
-                className="mt-6 w-full rounded-lg border border-border"
-              />
-            ) : null;
-          case "body":
-            return (
-              <div key={section} className="mt-6">
-                <PortableBody value={post.body} modelLabels={modelLabels} />
-              </div>
-            );
-          case "models":
-            return post.models.length > 0 ? (
-              <div key={section}>
-                {post.models.map((model, i) => (
-                  <figure key={i}>
-                    <ModelViewer src={model.src} labels={modelLabels} />
-                    {model.caption && (
-                      <figcaption className="-mt-4 mb-6 text-center text-sm text-muted">
-                        {model.caption}
-                      </figcaption>
-                    )}
-                  </figure>
-                ))}
-              </div>
-            ) : null;
-        }
-      })}
+      {post.markdown ? (
+        <div className="mt-6">
+          <MarkdownBody markdown={post.markdown} modelLabels={modelLabels} />
+        </div>
+      ) : (
+        // Posts not yet converted to Markdown: cover, body and models in the
+        // order set in the Studio.
+        post.sections.map((section) => {
+          switch (section) {
+            case "cover":
+              return post.cover ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={section}
+                  src={`${post.cover}?w=1200&fit=max&auto=format`}
+                  alt=""
+                  className="mt-6 w-full rounded-lg border border-border"
+                />
+              ) : null;
+            case "body":
+              return (
+                <div key={section} className="mt-6">
+                  <PortableBody value={post.body} modelLabels={modelLabels} />
+                </div>
+              );
+            case "models":
+              return post.models.length > 0 ? (
+                <div key={section}>
+                  {post.models.map((model, i) => (
+                    <figure key={i}>
+                      <ModelViewer src={model.src} labels={modelLabels} />
+                      {model.caption && (
+                        <figcaption className="-mt-4 mb-6 text-center text-sm text-muted">
+                          {model.caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  ))}
+                </div>
+              ) : null;
+          }
+        })
+      )}
 
       <hr className="my-10 border-border" />
       <Link
