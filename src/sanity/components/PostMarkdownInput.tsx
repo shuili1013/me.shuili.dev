@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useClient } from "sanity";
 import { MarkdownInput, type MarkdownInputProps } from "sanity-plugin-markdown";
 import { isModelUrl } from "../markdown";
@@ -44,11 +44,12 @@ function insertBlock(editor: Editor, md: string) {
 // Each upload goes on its own line at the cursor.
 export function PostMarkdownInput(props: MarkdownInputProps) {
   const client = useClient({ apiVersion: "2025-01-01" });
+  // The upload callback isn't called with the editor as `this`, so keep the
+  // instance from getMdeInstance instead.
+  const editorRef = useRef<Editor | null>(null);
 
   const reactMdeProps = useMemo<MarkdownInputProps["reactMdeProps"]>(() => {
-    // EasyMDE calls this with `this` bound to the editor instance.
     function upload(
-      this: Editor,
       file: File,
       _onSuccess: (url: string) => void,
       onError: (message: string) => void,
@@ -58,13 +59,14 @@ export function PostMarkdownInput(props: MarkdownInputProps) {
       const embed = isImage || isModelUrl(file.name);
       client.assets
         .upload(isImage ? "image" : "file", file, { filename: file.name })
-        // Arrow functions keep `this` (the editor).
         .then((doc) => {
+          const editor = editorRef.current;
+          if (!editor) throw new Error("編輯器還沒準備好，請再拖一次");
           const name = file.name.replace(/[[\]]/g, "");
-          insertBlock(this, embed ? `![](${doc.url})` : `[${name}](${doc.url})`);
-          this.updateStatusBar("upload-image", `已上傳 ${file.name}`);
+          insertBlock(editor, embed ? `![](${doc.url})` : `[${name}](${doc.url})`);
+          editor.updateStatusBar("upload-image", `已上傳 ${file.name}`);
           setTimeout(
-            () => this.updateStatusBar("upload-image", STATUS_IDLE),
+            () => editor.updateStatusBar("upload-image", STATUS_IDLE),
             2000,
           );
         })
@@ -75,6 +77,9 @@ export function PostMarkdownInput(props: MarkdownInputProps) {
     }
 
     return {
+      getMdeInstance: (instance: unknown) => {
+        editorRef.current = instance as Editor;
+      },
       // Our drop handler runs right after EasyMDE's (which starts the upload),
       // so moving the cursor here makes the upload land where it was dropped.
       events: {
