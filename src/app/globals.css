@@ -103,6 +103,10 @@ body {
   font-family: var(--font-code), var(--font-cubic), ui-monospace, monospace;
   font-variant-ligatures: none;
 }
+/* Inline code mustn't make its line taller than the others. */
+.code-font {
+  line-height: 1;
+}
 .code-block pre code {
   background: transparent;
   padding: 0;
@@ -120,17 +124,21 @@ body {
 }
 
 /* Notes' 閱讀模式: plain sans-serif instead of the pixel font (code keeps
-   0xProto). Same font-size and line-height so the layout doesn't move;
-   font-size-adjust draws the glyphs ~7% larger to match the pixel font's
-   visual size without changing line boxes. */
+   0xProto) without moving the layout. Same font-size and line-height, plus:
+   - font-size-adjust ic-width 1.0833: Cubic 11's CJK glyphs are 13/12em wide,
+     Noto Sans TC's 1em, so this makes every CJK character exactly as wide
+   - word-spacing: Noto's space is narrower than Cubic's
+   Measured on a long note: every paragraph keeps its line breaks. */
 .reading .note-reading {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui,
     sans-serif;
-  font-size-adjust: ic-width 1.07;
+  font-size-adjust: ic-width 1.0833;
+  word-spacing: 0.09em;
 }
 .reading .note-reading .code-block,
 .reading .note-reading .code-font {
   font-size-adjust: none;
+  word-spacing: normal;
 }
 .reading .note-reading .code-block pre,
 .reading .note-reading .code-block code,

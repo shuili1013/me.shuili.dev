@@ -44,7 +44,7 @@ export const CheckIcon = () => (
  */
 export function SwapLabel({ labels, index }: { labels: string[]; index: number }) {
   return (
-    <span className="grid">
+    <span className="grid justify-items-center">
       {labels.map((label, i) => (
         <span
           key={i}
