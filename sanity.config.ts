@@ -66,6 +66,7 @@ export default defineConfig({
               .icon(BookIcon)
               .child(
                 S.list()
+                  .id("notesLists")
                   .title("筆記")
                   .items([
                     S.listItem()
@@ -74,6 +75,7 @@ export default defineConfig({
                       .icon(EarthGlobeIcon)
                       .child(
                         S.documentList()
+                          .id("publicNotesList")
                           .title("公開筆記")
                           .schemaType("note")
                           .apiVersion("2025-01-01")
@@ -87,6 +89,7 @@ export default defineConfig({
                       .icon(LockIcon)
                       .child(() =>
                         S.documentList()
+                          .id("privateNotesList")
                           .title("私人筆記")
                           .schemaType("note")
                           .apiVersion("2025-01-01")
