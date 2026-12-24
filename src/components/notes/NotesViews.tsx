@@ -8,9 +8,12 @@ import { headingId } from "@/sanity/markdown";
 import {
   buildAiPrompt,
   getNoteIndex,
+  getSharedIndex,
   localGraph,
   noteAsMarkdown,
   resolveWikilinks,
+  type Note,
+  type NoteIndex,
   type NoteScope,
 } from "@/sanity/notes";
 import { MarkdownBody } from "@/components/MarkdownBody";
@@ -23,6 +26,7 @@ import { ReadingModeToggle } from "./ReadingModeToggle";
 import { ShareButton } from "./ShareButton";
 import { LinkPreviews, type NotePreview } from "./LinkPreviews";
 import { NoteGraph } from "./NoteGraph";
+import { GraphSwitcher } from "./GraphSwitcher";
 import { NotesList, type NoteListItem } from "./NotesList";
 
 // Shared by /notes (public) and /notes/private (everything, behind a login).
@@ -128,7 +132,28 @@ export async function NoteView({
   const note = index.bySlug.get(slug) ?? index.bySlug.get(decoded);
   // Public notes live at /notes/<slug>, private ones only at /notes/private/<slug>.
   if (!note || note.isPrivate !== (scope === "all")) notFound();
+  return <NoteArticle index={index} note={note} locale={locale} backHref={`/${locale}${base(scope)}/`} />;
+}
 
+/** A private note opened through its share link (/<locale>/s/<key>/, PIN-gated). */
+export async function SharedNoteView({ locale, shareKey }: { locale: Locale; shareKey: string }) {
+  const shared = await getSharedIndex(shareKey);
+  if (!shared) notFound();
+  return <NoteArticle index={shared.index} note={shared.note} locale={locale} backHref={null} />;
+}
+
+async function NoteArticle({
+  index,
+  note,
+  locale,
+  backHref,
+}: {
+  index: NoteIndex;
+  note: Note;
+  locale: Locale;
+  /** "← 所有筆記" target, or null to hide it (shared links). */
+  backHref: string | null;
+}) {
   const [dict, prompt] = await Promise.all([
     getDictionary(locale),
     buildAiPrompt(index, note, locale),
@@ -164,13 +189,15 @@ export async function NoteView({
   return (
     <div className="note-reading relative mx-auto w-full max-w-2xl px-6 py-10">
       <article id="note-article">
+        {backHref && (
         <Link
-          href={`/${locale}${base(scope)}/`}
+          href={backHref}
           transitionTypes={BACK}
           className="text-sm text-muted transition-colors hover:text-foreground"
         >
           {dict.notes.back}
         </Link>
+        )}
 
         <header className="mt-6 mb-2">
           <ViewTransition name={vtName("note", note.path)} share="morph">
@@ -319,7 +346,7 @@ export async function GraphView({
       {index.notes.length === 0 ? (
         <p className="text-muted">{dict.notes.empty}</p>
       ) : (
-        <NoteGraph
+        <GraphSwitcher
           data={index.graph}
           locale={locale}
           className="h-[70vh] w-full border border-border bg-card"

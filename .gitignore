@@ -44,3 +44,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated at build time (share-link PIN hashes) — never commit
+/functions/_shares.json
+
+# wrangler local state
+/.wrangler/

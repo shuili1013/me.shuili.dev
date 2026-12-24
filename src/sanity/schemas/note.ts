@@ -1,6 +1,7 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
 import { slugify } from "../slugify";
 import { PostMarkdownInput } from "../components/PostMarkdownInput";
+import { ShareLinkInput } from "../components/ShareLinkInput";
 
 /** Private notes live under `private.` ids — unreadable without a token. */
 export const PRIVATE_PREFIX = "private.";
@@ -15,6 +16,17 @@ export const note = defineType({
   name: "note",
   title: "筆記",
   type: "document",
+  fieldsets: [
+    {
+      name: "share",
+      title: "用連結分享",
+      description:
+        "把這篇私人筆記的連結給別人，對方要輸入你設定的 4 位數密碼才能看。發佈並等網站重建後生效；關閉或改密碼後，舊的連結或密碼就會失效。圖片、PDF 等附件的網址本身是公開的（只是很長、猜不到）。",
+      options: { collapsible: true, collapsed: false },
+      // Only private notes can be shared this way.
+      hidden: ({ document }) => !isPrivateId(document?._id as string | undefined),
+    },
+  ],
   fields: [
     defineField({
       name: "title",
@@ -59,6 +71,35 @@ export const note = defineType({
       rows: 2,
     }),
     defineField({
+      name: "shareEnabled",
+      title: "開啟連結分享",
+      type: "boolean",
+      fieldset: "share",
+      initialValue: false,
+    }),
+    defineField({
+      name: "sharePin",
+      title: "4 位數密碼",
+      type: "string",
+      fieldset: "share",
+      hidden: ({ document }) => document?.shareEnabled !== true,
+      validation: (r) =>
+        r.custom((pin, ctx) => {
+          if ((ctx.document as { shareEnabled?: boolean } | undefined)?.shareEnabled !== true) {
+            return true;
+          }
+          return /^\d{4}$/.test(pin ?? "") ? true : "請輸入 4 位數字";
+        }),
+    }),
+    defineField({
+      name: "shareKey",
+      title: "分享連結",
+      type: "string",
+      fieldset: "share",
+      hidden: ({ document }) => document?.shareEnabled !== true,
+      components: { input: ShareLinkInput },
+    }),
+    defineField({
       name: "content",
       title: "內文（Markdown）",
       description:
@@ -80,9 +121,9 @@ export const note = defineType({
     },
   ],
   preview: {
-    select: { title: "title", id: "_id", tags: "tags" },
-    prepare: ({ title, id, tags }) => ({
-      title: `${isPrivateId(id) ? "🔒 " : ""}${title || "（未命名）"}`,
+    select: { title: "title", id: "_id", tags: "tags", shared: "shareEnabled" },
+    prepare: ({ title, id, tags, shared }) => ({
+      title: `${isPrivateId(id) ? (shared ? "🔗 " : "🔒 ") : ""}${title || "（未命名）"}`,
       subtitle: (tags as string[] | undefined)?.map((t) => `#${t}`).join(" "),
     }),
   },

@@ -16,8 +16,10 @@ import { headingId, isPdfUrl, MISSING_NOTE_HREF } from "./markdown";
 
 export const SITE_URL = "https://me.shuili.dev";
 
-export const privateNotesEnabled =
-  process.env.NOTES_PRIVATE === "1" && Boolean(process.env.SANITY_READ_TOKEN);
+const hasReadToken = Boolean(process.env.SANITY_READ_TOKEN);
+
+/** /notes/private/ (everything, behind Cloudflare Access) is opt-in. */
+export const privateNotesEnabled = process.env.NOTES_PRIVATE === "1" && hasReadToken;
 
 export type NoteScope = "public" | "all";
 
@@ -33,6 +35,11 @@ export interface Note {
   /** ISO date-time of the last edit. */
   updatedAt: string;
   isPrivate: boolean;
+  /**
+   * Private notes shared by link + PIN: the random key of /<locale>/s/<key>/.
+   * The PIN itself never reaches the pages (see scripts/share-manifest.mjs).
+   */
+  shareKey: string | null;
   /** Path without the locale prefix, e.g. `/notes/fdm` or `/notes/private/x`. */
   path: string;
 }
@@ -65,11 +72,16 @@ interface RawNote {
   summary?: string | null;
   content?: string | null;
   _updatedAt: string;
+  shareKey?: string | null;
 }
 
 const NOTE_QUERY = `*[_type == "note" && defined(slug.current)]{
   _id, title, "slug": slug.current, aliases, tags, summary, content, _updatedAt
 } | order(_updatedAt desc)`;
+
+// Only private notes can be shared, and only with a 4-character PIN set
+// (the schema enforces 4 digits).
+const SHARE_KEY = `"shareKey": select(_id in path("private.**") && shareEnabled == true && length(sharePin) == 4 => shareKey)`;
 
 function toNote(raw: RawNote): Note {
   const isPrivate = raw._id.startsWith("private.");
@@ -84,6 +96,7 @@ function toNote(raw: RawNote): Note {
     content: raw.content ?? "",
     updatedAt: raw._updatedAt,
     isPrivate,
+    shareKey: isPrivate && raw.shareKey ? raw.shareKey : null,
     path: isPrivate ? `/notes/private/${slug}` : `/notes/${slug}`,
   };
 }
@@ -92,7 +105,8 @@ const fetchAllNotes = cache(async (): Promise<Note[]> => {
   if (!hasSanity) return [];
   const publicNotes = await client.fetch<RawNote[]>(NOTE_QUERY);
   let privateNotes: RawNote[] = [];
-  if (privateNotesEnabled) {
+  // Private notes are needed for /notes/private and for shared links.
+  if (hasReadToken) {
     const tokenClient = createClient({
       projectId,
       dataset,
@@ -104,7 +118,7 @@ const fetchAllNotes = cache(async (): Promise<Note[]> => {
     });
     privateNotes = await tokenClient.fetch<RawNote[]>(
       `*[_type == "note" && _id in path("private.**") && defined(slug.current)]{
-        _id, title, "slug": slug.current, aliases, tags, summary, content, _updatedAt
+        _id, title, "slug": slug.current, aliases, tags, summary, content, _updatedAt, ${SHARE_KEY}
       } | order(_updatedAt desc)`,
     );
   }
@@ -215,8 +229,28 @@ export interface NoteIndex {
   graph: GraphData;
 }
 
-export const getNoteIndex = cache(async (scope: NoteScope): Promise<NoteIndex> => {
-  const notes = await getNotes(scope);
+export const getNoteIndex = cache(async (scope: NoteScope): Promise<NoteIndex> =>
+  buildIndex(await getNotes(scope)),
+);
+
+/** Private notes shared by link. */
+export async function getSharedNotes(): Promise<Note[]> {
+  return (await getNotes("all")).filter((n) => n.shareKey);
+}
+
+/**
+ * Index for a shared note's page: the public notes plus this one (at its
+ * /s/<key> path). Links to other private notes show as missing, and nothing
+ * else private appears.
+ */
+export const getSharedIndex = cache(async (shareKey: string) => {
+  const shared = (await getSharedNotes()).find((n) => n.shareKey === shareKey);
+  if (!shared) return null;
+  const note: Note = { ...shared, path: `/s/${shareKey}` };
+  return { note, index: buildIndex([...(await getNotes("public")), note]) };
+});
+
+function buildIndex(notes: Note[]): NoteIndex {
   const resolve = buildResolver(notes);
   const outgoing = new Map<string, string[]>();
   const incoming = new Map<string, string[]>(notes.map((n) => [n.id, []]));
@@ -265,7 +299,7 @@ export const getNoteIndex = cache(async (scope: NoteScope): Promise<NoteIndex> =
       links,
     },
   };
-});
+}
 
 /** The note plus its direct neighbours, for the small graph beside a note. */
 export function localGraph(index: NoteIndex, id: string): GraphData {

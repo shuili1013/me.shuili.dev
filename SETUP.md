@@ -132,3 +132,32 @@ has `NOTES_PRIVATE=1` and a read token. **Lock the path first**, then turn it on
 Files uploaded to Sanity (PDFs, images) are always public URLs — long and
 unguessable, but not protected. Don't upload anything truly sensitive.
 
+### Sharing a private note by link + PIN
+
+Each private note has a **用連結分享** section: turn it on, set a 4-digit PIN,
+publish. The share link (`/zh-TW/s/<random>/`) is shown there with a copy
+button; regenerate it to kill the old one. Whoever opens the link must enter
+the PIN; it's remembered until they close the browser.
+
+How it's protected: the pages are built under `/<locale>/s/<key>/`, but a
+Cloudflare Pages Function (`functions/[locale]/s/[[path]].ts`) answers every
+request there first and only serves them after the right PIN. PINs are
+checked on Cloudflare, never in the page; at build time
+`scripts/share-manifest.mjs` stores them only as salted hashes inside the
+Function. After 5 wrong tries a visitor is locked out for 15 minutes (30 per
+link per hour from everyone).
+
+One-time setup (Cloudflare dashboard):
+
+1. **Sanity read token** — same as for private notes: Pages → Settings →
+   Environment variables → `SANITY_READ_TOKEN` (Viewer token). Sharing works
+   without `NOTES_PRIVATE` or Cloudflare Access.
+2. **KV for the attempt limit** — Workers & Pages → KV → **Create namespace**
+   (e.g. `share-limit`). Then your Pages project → Settings → **Bindings** →
+   Add → **KV namespace**: variable name `SHARE_LIMIT`, namespace
+   `share-limit`. Without it, shared notes refuse to unlock (fail closed).
+3. Redeploy.
+
+Attachments (images, PDFs) uploaded to Sanity still have public — if long and
+unguessable — URLs; the PIN protects the note page itself.
+
