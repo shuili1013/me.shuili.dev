@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckIcon, copyText } from "@/components/CopyButton";
+import { CheckIcon, copyText, SwapLabel } from "@/components/CopyButton";
 
 /** Copies the note's link. */
 export function ShareButton({
@@ -29,7 +29,7 @@ export function ShareButton({
           <path d="M8 10V2.5M5 5.5l3-3 3 3M3.5 8.5v4a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-4" />
         </svg>
       )}
-      <span>{copied ? labels.copied : labels.share}</span>
+      <SwapLabel labels={[labels.share, labels.copied]} index={copied ? 1 : 0} />
     </button>
   );
 }

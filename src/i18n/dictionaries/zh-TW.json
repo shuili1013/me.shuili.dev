@@ -49,16 +49,16 @@
     "noBacklinks": "還沒有其他筆記連到這篇。",
     "localGraph": "關聯",
     "copyForAi": "引用給 AI",
-    "copied": "已複製！直接貼給你的 AI 工具",
-    "copyFailed": "複製失敗，請再試一次",
+    "copied": "已複製",
+    "copyFailed": "複製失敗",
     "updated": "更新於",
     "back": "← 所有筆記",
     "private": "私人",
     "toc": "目錄",
     "copyMarkdown": "複製 Markdown",
-    "copiedMarkdown": "已複製 Markdown",
+    "copiedMarkdown": "已複製",
     "readingMode": "閱讀模式",
     "share": "分享",
-    "linkCopied": "已複製連結"
+    "linkCopied": "已複製"
   }
 }

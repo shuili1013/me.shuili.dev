@@ -49,8 +49,8 @@
     "noBacklinks": "No other notes link here yet.",
     "localGraph": "Connections",
     "copyForAi": "Cite for AI",
-    "copied": "Copied — paste it into your AI tool",
-    "copyFailed": "Couldn't copy — try again",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
     "updated": "Updated",
     "back": "← All notes",
     "private": "Private",
@@ -59,6 +59,6 @@
     "copiedMarkdown": "Copied",
     "readingMode": "Reading mode",
     "share": "Share",
-    "linkCopied": "Link copied"
+    "linkCopied": "Copied"
   }
 }

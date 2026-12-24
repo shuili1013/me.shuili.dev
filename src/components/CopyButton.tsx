@@ -38,6 +38,29 @@ export const CheckIcon = () => (
 );
 
 /**
+ * Shows `labels[index]`, but always takes the width of the widest label, so a
+ * button doesn't grow (and push its neighbours to the next line) when its text
+ * changes to "已複製" and back.
+ */
+export function SwapLabel({ labels, index }: { labels: string[]; index: number }) {
+  return (
+    <span className="grid">
+      {labels.map((label, i) => (
+        <span
+          key={i}
+          aria-hidden={i !== index}
+          className={`col-start-1 row-start-1 transition-opacity duration-150 ${
+            i === index ? "" : "invisible opacity-0"
+          }`}
+        >
+          {label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
  * Button that copies `text`. With `label` it shows icon + text (toolbar style);
  * without, an icon-only button (code blocks) with `ariaLabel`.
  */
@@ -74,7 +97,7 @@ export function CopyButton({
       className={`inline-flex items-center gap-2 transition-colors ${className}`}
     >
       {copied ? <CheckIcon /> : (icon ?? <CopyIcon />)}
-      {label && <span>{copied ? copiedLabel : label}</span>}
+      {label && <SwapLabel labels={[label, copiedLabel]} index={copied ? 1 : 0} />}
     </button>
   );
 }

@@ -119,12 +119,18 @@ body {
   color: var(--shiki-dark);
 }
 
-/* Notes' 閱讀模式: plain sans-serif instead of the pixel font (code keeps 0xProto). */
+/* Notes' 閱讀模式: plain sans-serif instead of the pixel font (code keeps
+   0xProto). Same font-size and line-height so the layout doesn't move;
+   font-size-adjust draws the glyphs ~7% larger to match the pixel font's
+   visual size without changing line boxes. */
 .reading .note-reading {
   font-family: var(--font-reading), "PingFang TC", "Microsoft JhengHei", system-ui,
     sans-serif;
-  font-size: 15px;
-  line-height: 1.8;
+  font-size-adjust: ic-width 1.07;
+}
+.reading .note-reading .code-block,
+.reading .note-reading .code-font {
+  font-size-adjust: none;
 }
 .reading .note-reading .code-block pre,
 .reading .note-reading .code-block code,
@@ -158,10 +164,28 @@ body {
 ::view-transition-new(.nav-back) {
   animation: var(--vt-in) var(--ease-out) 60ms both vt-in-left;
 }
-/* Titles shared between a list and its page morph into place. */
+/* Titles shared between a list and its page morph into place: a bit slower
+   than the page so the eye can follow it, eased, softly blurred mid-flight. */
 ::view-transition-group(.morph) {
-  animation-duration: 320ms;
-  animation-timing-function: var(--ease-out);
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-image-pair(.morph) {
+  animation: 520ms cubic-bezier(0.32, 0.72, 0, 1) both morph-soften;
+}
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  /* Scale the text snapshots from their left edge instead of stretching. */
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  object-position: left center;
+  animation-duration: 520ms;
+}
+@keyframes morph-soften {
+  40% {
+    filter: blur(1.5px);
+  }
 }
 /* The header never moves. */
 ::view-transition-group(site-header) {
