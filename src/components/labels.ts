@@ -7,5 +7,7 @@ export function fileLabels(dict: Dictionary) {
     download: dict.common.fileDownload,
     pdfFallback: dict.common.pdfFallback,
     missingNote: dict.common.missingNote,
+    copyCode: dict.common.copyCode,
+    copied: dict.common.copied,
   };
 }

@@ -32,7 +32,9 @@
     "fileOpen": "Open",
     "fileDownload": "Download",
     "pdfFallback": "This browser can't preview the PDF here.",
-    "missingNote": "This note doesn't exist yet"
+    "missingNote": "This note doesn't exist yet",
+    "copyCode": "Copy code",
+    "copied": "Copied"
   },
   "notes": {
     "title": "Notes",
@@ -51,6 +53,10 @@
     "copyFailed": "Couldn't copy — try again",
     "updated": "Updated",
     "back": "← All notes",
-    "private": "Private"
+    "private": "Private",
+    "toc": "On this page",
+    "copyMarkdown": "Copy as Markdown",
+    "copiedMarkdown": "Copied",
+    "readingMode": "Reading mode"
   }
 }

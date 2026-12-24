@@ -40,7 +40,7 @@ export function AiCopyButton({
       type="button"
       onClick={copy}
       title={`${Math.round(prompt.length / 1000)}k chars`}
-      className="inline-flex items-center gap-2 border border-border px-3 py-1.5 text-sm transition-colors hover:border-foreground/50 hover:text-foreground"
+      className="inline-flex items-center gap-2 border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:border-foreground/50 hover:text-foreground"
     >
       <span aria-hidden>{state === "copied" ? "✓" : "✦"}</span>
       {state === "copied" ? labels.copied : state === "failed" ? labels.failed : labels.copy}

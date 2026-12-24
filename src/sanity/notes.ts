@@ -393,6 +393,15 @@ function noteXml(
   return `<note ${attrs}>\n${summary}${body || "[empty]"}${cut}${extra}\n</note>`;
 }
 
+/** The note as standalone Markdown (title + body, [[links]] as full URLs). */
+export function noteAsMarkdown(index: NoteIndex, note: Note, locale: Locale): string {
+  const meta = [
+    note.tags.length ? `Tags: ${note.tags.map((t) => `#${t}`).join(" ")}` : "",
+    `Source: ${SITE_URL}/${locale}${note.path}/`,
+  ].filter(Boolean);
+  return `# ${note.title}\n\n${note.summary ? `> ${note.summary}\n\n` : ""}${noteBody(note, index.notes, locale)}\n\n---\n${meta.join("  \n")}\n`;
+}
+
 const INTRO: Record<Locale, (title: string) => string> = {
   "zh-TW": (title) =>
     `以下是我個人知識庫裡的筆記〈${title}〉，以及跟它有連結的筆記和附件內容。請以這些內容為主要依據回答我接下來的問題；如果內容沒有提到，請明確說明哪些是你自己的推論。筆記之間的連結已轉成網址。`,

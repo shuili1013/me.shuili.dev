@@ -81,3 +81,39 @@ body {
 ::view-transition-new(root) {
   z-index: 1;
 }
+
+/* Code: 0xProto for Latin, the pixel font for CJK in comments/strings. */
+.code-block pre,
+.code-block code,
+.code-font {
+  font-family: var(--font-code), var(--font-cubic), ui-monospace, monospace;
+  font-variant-ligatures: none;
+}
+.code-block pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Shiki emits both themes as CSS variables (defaultColor: false). */
+.shiki,
+.shiki span {
+  color: var(--shiki-light);
+}
+.dark .shiki,
+.dark .shiki span {
+  color: var(--shiki-dark);
+}
+
+/* Notes' 閱讀模式: plain sans-serif instead of the pixel font (code keeps 0xProto). */
+.reading .note-reading {
+  font-family: var(--font-reading), "PingFang TC", "Microsoft JhengHei", system-ui,
+    sans-serif;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.reading .note-reading .code-block pre,
+.reading .note-reading .code-block code,
+.reading .note-reading .code-font {
+  font-family: var(--font-code), var(--font-reading), ui-monospace, monospace;
+}

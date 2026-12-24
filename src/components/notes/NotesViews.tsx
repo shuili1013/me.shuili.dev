@@ -7,13 +7,17 @@ import {
   buildAiPrompt,
   getNoteIndex,
   localGraph,
+  noteAsMarkdown,
   resolveWikilinks,
   type NoteScope,
 } from "@/sanity/notes";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { fileLabels } from "@/components/labels";
 import { Scramble } from "@/components/Scramble";
+import { CopyButton } from "@/components/CopyButton";
 import { AiCopyButton } from "./AiCopyButton";
+import { NoteToc } from "./NoteToc";
+import { ReadingModeToggle } from "./ReadingModeToggle";
 import { NoteGraph } from "./NoteGraph";
 import { NotesList, type NoteListItem } from "./NotesList";
 
@@ -21,7 +25,8 @@ import { NotesList, type NoteListItem } from "./NotesList";
 // `scope` decides which notes exist as far as a page is concerned, so public
 // pages never mention, link to, or graph private notes.
 
-const base = (scope: NoteScope) => (scope === "all" ? "/notes/private" : "/notes");
+const base = (scope: NoteScope) =>
+  scope === "all" ? "/notes/private" : "/notes";
 
 function modelLabels(dict: Dictionary) {
   return {
@@ -44,8 +49,17 @@ const plain = (md: string) =>
     .replace(/\s+/g, " ")
     .slice(0, 5000);
 
-export async function NotesIndexView({ scope, locale }: { scope: NoteScope; locale: Locale }) {
-  const [dict, index] = await Promise.all([getDictionary(locale), getNoteIndex(scope)]);
+export async function NotesIndexView({
+  scope,
+  locale,
+}: {
+  scope: NoteScope;
+  locale: Locale;
+}) {
+  const [dict, index] = await Promise.all([
+    getDictionary(locale),
+    getNoteIndex(scope),
+  ]);
   const items: NoteListItem[] = index.notes.map((n) => ({
     title: n.title,
     path: n.path,
@@ -62,7 +76,11 @@ export async function NotesIndexView({ scope, locale }: { scope: NoteScope; loca
   return (
     <section className="mx-auto w-full max-w-2xl px-6 py-10">
       <div className="flex items-baseline justify-between gap-4">
-        <Scramble as="h1" text={dict.notes.title} className="block text-2xl font-bold sm:text-3xl" />
+        <Scramble
+          as="h1"
+          text={dict.notes.title}
+          className="block text-2xl font-bold sm:text-3xl"
+        />
         {index.notes.length > 0 && (
           <Link
             href={`/${locale}${base(scope)}/graph/`}
@@ -110,98 +128,148 @@ export async function NoteView({
     getDictionary(locale),
     buildAiPrompt(index, note, locale),
   ]);
-  const markdown = resolveWikilinks(note.content, index.notes, (n, heading) =>
-    `/${locale}${n.path}/${heading ? `#${headingId(heading)}` : ""}`,
+  const markdown = resolveWikilinks(
+    note.content,
+    index.notes,
+    (n, heading) =>
+      `/${locale}${n.path}/${heading ? `#${headingId(heading)}` : ""}`,
   );
   const byId = new Map(index.notes.map((n) => [n.id, n]));
-  const backlinks = (index.incoming.get(note.id) ?? []).map((id) => byId.get(id)!);
+  const backlinks = (index.incoming.get(note.id) ?? []).map((id) =>
+    byId.get(id)!,
+  );
   const local = localGraph(index, note.id);
 
+  const toolButton =
+    "border border-border px-3 py-1.5 text-sm text-muted hover:border-foreground/50 hover:text-foreground";
+
   return (
-    <article className="mx-auto w-full max-w-2xl px-6 py-10">
-      <Link
-        href={`/${locale}${base(scope)}/`}
-        className="text-sm text-muted transition-colors hover:text-foreground"
-      >
-        {dict.notes.back}
-      </Link>
+    <div className="note-reading relative mx-auto w-full max-w-2xl px-6 py-10">
+      <article>
+        <Link
+          href={`/${locale}${base(scope)}/`}
+          className="text-sm text-muted transition-colors hover:text-foreground"
+        >
+          {dict.notes.back}
+        </Link>
 
-      <header className="mt-6 mb-2">
-        <Scramble as="h1" text={note.title} className="block text-2xl font-bold sm:text-3xl" />
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-          {note.isPrivate && <span>🔒 {dict.notes.private}</span>}
-          <time dateTime={note.updatedAt}>
-            {dict.notes.updated} {note.updatedAt.slice(0, 10)}
-          </time>
-          {note.tags.map((tag) => (
-            <span key={tag}>#{tag}</span>
-          ))}
-        </div>
-        {note.summary && <p className="mt-3 text-muted">{note.summary}</p>}
-        <div className="mt-4">
-          <AiCopyButton
-            prompt={prompt}
-            labels={{
-              copy: dict.notes.copyForAi,
-              copied: dict.notes.copied,
-              failed: dict.notes.copyFailed,
-            }}
+        <header className="mt-6 mb-2">
+          <Scramble
+            as="h1"
+            text={note.title}
+            className="block text-2xl font-bold sm:text-3xl"
           />
-        </div>
-      </header>
-
-      <div className="mt-6">
-        <MarkdownBody
-          markdown={markdown}
-          modelLabels={modelLabels(dict)}
-          fileLabels={fileLabels(dict)}
-        />
-      </div>
-
-      <hr className="my-10 border-border" />
-
-      {local.links.length > 0 && (
-        <section className="mb-10">
-          <h2 className="mb-3 text-sm font-semibold text-muted">{dict.notes.localGraph}</h2>
-          <NoteGraph
-            data={local}
-            locale={locale}
-            currentId={note.id}
-            labelsAlways
-            className="h-72 w-full border border-border bg-card"
-          />
-        </section>
-      )}
-
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-muted">
-          {dict.notes.backlinks}
-          {backlinks.length > 0 && ` (${backlinks.length})`}
-        </h2>
-        {backlinks.length === 0 ? (
-          <p className="text-sm text-muted">{dict.notes.noBacklinks}</p>
-        ) : (
-          <ul className="space-y-2">
-            {backlinks.map((n) => (
-              <li key={n.id}>
-                <Link
-                  href={`/${locale}${n.path}/`}
-                  className="underline underline-offset-4 hover:text-muted"
-                >
-                  {n.title}
-                </Link>
-                {n.summary && <span className="ml-2 text-sm text-muted">— {n.summary}</span>}
-              </li>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            {note.isPrivate && <span>🔒 {dict.notes.private}</span>}
+            <time dateTime={note.updatedAt}>
+              {dict.notes.updated} {note.updatedAt.slice(0, 10)}
+            </time>
+            {note.tags.map((tag) => (
+              <span key={tag}>#{tag}</span>
             ))}
-          </ul>
+          </div>
+          {note.summary && <p className="mt-3 text-muted">{note.summary}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <AiCopyButton
+              prompt={prompt}
+              labels={{
+                copy: dict.notes.copyForAi,
+                copied: dict.notes.copied,
+                failed: dict.notes.copyFailed,
+              }}
+            />
+            <CopyButton
+              text={noteAsMarkdown(index, note, locale)}
+              label={dict.notes.copyMarkdown}
+              copiedLabel={dict.notes.copiedMarkdown}
+              className={toolButton}
+            />
+            <ReadingModeToggle
+              label={dict.notes.readingMode}
+              className={toolButton}
+            />
+          </div>
+        </header>
+
+        <div id="note-body" className="mt-6">
+          <MarkdownBody
+            markdown={markdown}
+            modelLabels={modelLabels(dict)}
+            fileLabels={fileLabels(dict)}
+          />
+        </div>
+
+        <hr className="my-10 border-border" />
+
+        {local.links.length > 0 && (
+          <section className="mb-10">
+            <h2 className="mb-3 text-sm font-semibold text-muted">
+              {dict.notes.localGraph}
+            </h2>
+            <NoteGraph
+              data={local}
+              locale={locale}
+              currentId={note.id}
+              labelsAlways
+              className="h-72 w-full border border-border bg-card"
+            />
+          </section>
         )}
-      </section>
-    </article>
+
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-muted">
+            {dict.notes.backlinks}
+            {backlinks.length > 0 && ` (${backlinks.length})`}
+          </h2>
+          {backlinks.length === 0 ? (
+            <p className="text-sm text-muted">{dict.notes.noBacklinks}</p>
+          ) : (
+            <ul className="space-y-2">
+              {backlinks.map((n) => (
+                <li key={n.id}>
+                  <Link
+                    href={`/${locale}${n.path}/`}
+                    className="underline underline-offset-4 hover:text-muted"
+                  >
+                    {n.title}
+                  </Link>
+                  {n.summary && (
+                    <span className="ml-2 text-sm text-muted">
+                      — {n.summary}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </article>
+
+      {/* Right gutter on wide screens: headings of this note. */}
+      <aside className="absolute top-0 left-full hidden h-full w-56 pt-10 xl:block">
+        <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto">
+          <NoteToc
+            key={note.id}
+            containerId="note-body"
+            title={dict.notes.toc}
+          />
+        </div>
+      </aside>
+    </div>
   );
 }
 
-export async function GraphView({ scope, locale }: { scope: NoteScope; locale: Locale }) {
-  const [dict, index] = await Promise.all([getDictionary(locale), getNoteIndex(scope)]);
+export async function GraphView({
+  scope,
+  locale,
+}: {
+  scope: NoteScope;
+  locale: Locale;
+}) {
+  const [dict, index] = await Promise.all([
+    getDictionary(locale),
+    getNoteIndex(scope),
+  ]);
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-10">
       <Link
@@ -211,7 +279,11 @@ export async function GraphView({ scope, locale }: { scope: NoteScope; locale: L
         {dict.notes.back}
       </Link>
       <div className="mt-6 mb-4 flex items-baseline justify-between gap-4">
-        <Scramble as="h1" text={dict.notes.graph} className="block text-2xl font-bold sm:text-3xl" />
+        <Scramble
+          as="h1"
+          text={dict.notes.graph}
+          className="block text-2xl font-bold sm:text-3xl"
+        />
         <p className="text-xs text-muted">{dict.notes.graphHint}</p>
       </div>
       {index.notes.length === 0 ? (

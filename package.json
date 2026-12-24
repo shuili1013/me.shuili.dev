@@ -21,6 +21,7 @@
     "@sanity/image-url": "^2.1.1",
     "@sanity/locale-zh-hant": "^2.2.39",
     "@sanity/vision": "^6.28.2",
+    "@shikijs/rehype": "^4.8.2",
     "@types/three": "^0.185.0",
     "d3-force-3d": "^3.0.9",
     "easymde": "^2.21.0",
@@ -34,6 +35,7 @@
     "remark-gfm": "^4.0.1",
     "sanity": "^6.28.2",
     "sanity-plugin-markdown": "^10.0.2",
+    "shiki": "^4.8.2",
     "three": "^0.185.0",
     "unist-util-visit": "^5.2.0",
     "unpdf": "^3.1.0"

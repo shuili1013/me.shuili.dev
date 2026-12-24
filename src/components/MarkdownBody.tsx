@@ -1,5 +1,7 @@
 import Link from "next/link";
-import Markdown, { type Components } from "react-markdown";
+import { MarkdownAsync, type Components } from "react-markdown";
+import rehypeShiki from "@shikijs/rehype";
+import type { ShikiTransformer } from "shiki";
 import remarkGfm from "remark-gfm";
 import type { Element, ElementContent } from "hast";
 import {
@@ -10,6 +12,7 @@ import {
   MISSING_NOTE_HREF,
   sizedImageUrl,
 } from "@/sanity/markdown";
+import { CopyButton } from "./CopyButton";
 import { ModelViewer, type ModelLabels } from "./ModelViewer";
 
 // Post / note body written as Markdown in the Studio (GitHub-flavoured; raw
@@ -25,7 +28,39 @@ export interface FileLabels {
   download: string;
   pdfFallback: string;
   missingNote: string;
+  copyCode: string;
+  copied: string;
 }
+
+// Syntax highlighting (Shiki, at build time). Both themes are emitted as CSS
+// variables; globals.css picks one by the site's light/dark class.
+const SHIKI_OPTIONS = {
+  themes: { light: "github-light", dark: "github-dark" },
+  defaultColor: false as const,
+  lazy: true,
+  defaultLanguage: "text",
+  fallbackLanguage: "text",
+  transformers: [
+    {
+      name: "code-meta",
+      // Keep the language and ```lang title="…" for the code block header.
+      pre(node) {
+        node.properties["data-lang"] = this.options.lang;
+        const raw = (this.options.meta as { __raw?: string } | undefined)?.__raw ?? "";
+        const m = raw.match(/title=(?:"([^"]*)"|'([^']*)')/);
+        if (m) node.properties["data-title"] = m[1] ?? m[2];
+      },
+    } satisfies ShikiTransformer,
+  ],
+};
+
+const LANG_NAMES: Record<string, string> = {
+  js: "JS", javascript: "JS", ts: "TS", typescript: "TS", tsx: "TSX", jsx: "JSX",
+  py: "PY", python: "PY", sh: "SH", bash: "SH", shell: "SH", zsh: "SH",
+  c: "C", cpp: "C++", "c++": "C++", cs: "C#", csharp: "C#", java: "JAVA",
+  go: "GO", rust: "RUST", rs: "RUST", html: "HTML", css: "CSS", json: "JSON",
+  yaml: "YAML", yml: "YAML", md: "MD", markdown: "MD", sql: "SQL",
+};
 
 const isBlank = (n: ElementContent) => n.type === "text" && !n.value.trim();
 
@@ -108,9 +143,17 @@ function Model({
   );
 }
 
-function heading(Tag: "h2" | "h3" | "h4", className: string): Components["h2"] {
+function heading(
+  Tag: "h2" | "h3" | "h4",
+  className: string,
+  seen: Map<string, number>,
+): Components["h2"] {
   return function Heading({ node, children }) {
-    const id = headingId(node ? node.children.map(textOf).join("") : "");
+    const base = headingId(node ? node.children.map(textOf).join("") : "");
+    // Repeated headings get -2, -3… so every TOC entry has its own anchor.
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    const id = n > 1 ? `${base}-${n}` : base;
     return (
       <Tag id={id || undefined} className={`scroll-mt-20 ${className}`}>
         {children}
@@ -120,6 +163,7 @@ function heading(Tag: "h2" | "h3" | "h4", className: string): Components["h2"] {
 }
 
 function components(modelLabels: ModelLabels, fileLabels: FileLabels): Components {
+  const seen = new Map<string, number>();
   return {
     p: ({ node, children }) => {
       const solo = soloLink(node);
@@ -170,10 +214,10 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
         />
       );
     },
-    h1: heading("h2", "mt-12 mb-4 text-2xl font-bold"),
-    h2: heading("h2", "mt-10 mb-3 text-xl font-semibold"),
-    h3: heading("h3", "mt-8 mb-2 text-lg font-semibold"),
-    h4: heading("h4", "mt-6 mb-2 font-semibold"),
+    h1: heading("h2", "mt-12 mb-4 text-2xl font-bold", seen),
+    h2: heading("h2", "mt-10 mb-3 text-xl font-semibold", seen),
+    h3: heading("h3", "mt-8 mb-2 text-lg font-semibold", seen),
+    h4: heading("h4", "mt-6 mb-2 font-semibold", seen),
     blockquote: ({ children }) => (
       <blockquote className="my-4 border-l-2 border-border pl-4 text-muted">
         {children}
@@ -204,14 +248,43 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
       <strong className="font-semibold text-foreground">{children}</strong>
     ),
     del: ({ children }) => <del className="text-muted">{children}</del>,
-    pre: ({ children }) => (
-      <pre className="my-4 overflow-x-auto rounded-lg border border-border bg-foreground/5 p-4 text-sm leading-6 [&_code]:bg-transparent [&_code]:p-0">
-        {children}
-      </pre>
-    ),
+    pre: ({ node, children, className, style }) => {
+      // Set by the Shiki transformer above (raw "data-*" keys, not camelCase).
+      const props = (node?.properties ?? {}) as Record<string, unknown>;
+      const lang = String(props["data-lang"] ?? props.dataLang ?? "text");
+      const title = String(props["data-title"] ?? props.dataTitle ?? "");
+      const code = node ? node.children.map(textOf).join("").replace(/\n$/, "") : "";
+      const badge = lang === "text" ? "" : (LANG_NAMES[lang.toLowerCase()] ?? lang.toUpperCase());
+      return (
+        <figure className="code-block my-5 overflow-hidden rounded-lg border border-border bg-card">
+          <figcaption className="flex items-center justify-between gap-3 border-b border-border px-3 py-1.5 text-xs text-muted">
+            <span className="truncate font-semibold text-foreground/80">{title}</span>
+            <span className="flex shrink-0 items-center gap-2">
+              {badge && (
+                <span className="rounded border border-border px-1.5 py-px text-[10px] tracking-wide">
+                  {badge}
+                </span>
+              )}
+              <CopyButton
+                text={code}
+                ariaLabel={fileLabels.copyCode}
+                copiedLabel={fileLabels.copied}
+                className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"
+              />
+            </span>
+          </figcaption>
+          <pre
+            className={`${className ?? ""} overflow-x-auto p-4 text-[13px] leading-6`}
+            style={style}
+          >
+            {children}
+          </pre>
+        </figure>
+      );
+    },
     code: ({ children, className }) => (
       <code
-        className={`rounded bg-foreground/10 px-1.5 py-0.5 text-[0.85em] ${className ?? ""}`}
+        className={`code-font rounded bg-foreground/10 px-1.5 py-0.5 text-[0.85em] ${className ?? ""}`}
       >
         {children}
       </code>
@@ -256,7 +329,7 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
   };
 }
 
-export function MarkdownBody({
+export async function MarkdownBody({
   markdown,
   modelLabels,
   fileLabels,
@@ -266,11 +339,12 @@ export function MarkdownBody({
   fileLabels: FileLabels;
 }) {
   return (
-    <Markdown
+    <MarkdownAsync
       remarkPlugins={[remarkGfm]}
+      rehypePlugins={[[rehypeShiki, SHIKI_OPTIONS]]}
       components={components(modelLabels, fileLabels)}
     >
       {markdown}
-    </Markdown>
+    </MarkdownAsync>
   );
 }
