@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-// 閱讀模式: switch the note from the pixel font to a plain one (Noto Sans TC).
+// 閱讀模式: switch the note from the pixel font to a plain one (Noto Sans TC,
+// loaded on demand — see shell.ts).
 // Stored in localStorage and applied before first paint by the theme script
 // (the `reading` class on <html>); styles are in globals.css (.note-reading).
 export function ReadingModeToggle({ label, className = "" }: { label: string; className?: string }) {
@@ -16,6 +17,7 @@ export function ReadingModeToggle({ label, className = "" }: { label: string; cl
 
   const toggle = () => {
     const next = !document.documentElement.classList.contains("reading");
+    if (next) (window as Window & { __loadReadingFont?: () => void }).__loadReadingFont?.();
     document.documentElement.classList.toggle("reading", next);
     // Quick fade so the font swap doesn't jump.
     for (const el of document.querySelectorAll<HTMLElement>(".note-reading")) {

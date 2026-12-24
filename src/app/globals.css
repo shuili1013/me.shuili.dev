@@ -124,7 +124,7 @@ body {
    font-size-adjust draws the glyphs ~7% larger to match the pixel font's
    visual size without changing line boxes. */
 .reading .note-reading {
-  font-family: var(--font-reading), "PingFang TC", "Microsoft JhengHei", system-ui,
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui,
     sans-serif;
   font-size-adjust: ic-width 1.07;
 }
@@ -135,7 +135,7 @@ body {
 .reading .note-reading .code-block pre,
 .reading .note-reading .code-block code,
 .reading .note-reading .code-font {
-  font-family: var(--font-code), var(--font-reading), ui-monospace, monospace;
+  font-family: var(--font-code), "Noto Sans TC", ui-monospace, monospace;
 }
 
 /* ── Page transitions (React <ViewTransition> in [locale]/template.tsx) ──────
