@@ -45,7 +45,7 @@ export function NotesList({
       type="button"
       onClick={() => setActive(tag)}
       className={`underline-offset-4 transition-colors hover:text-foreground ${
-        active === tag ? "text-foreground underline" : "text-muted"
+        active === tag ? "text-accent underline" : "text-muted"
       }`}
     >
       {text}
@@ -59,7 +59,7 @@ export function NotesList({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={labels.search}
-        className="mb-4 w-full border border-border bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-foreground/50"
+        className="mb-4 w-full border border-border bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-accent"
       />
       {tags.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -78,7 +78,7 @@ export function NotesList({
                 className="group block py-4 transition-colors"
               >
                 <div className="flex items-baseline justify-between gap-4">
-                  <span className="font-semibold group-hover:underline group-hover:underline-offset-4">
+                  <span className="font-semibold transition-colors group-hover:text-accent">
                     {n.isPrivate && (
                       <span className="mr-2 text-xs text-muted" title={labels.private}>
                         🔒

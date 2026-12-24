@@ -18,6 +18,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { AiCopyButton } from "./AiCopyButton";
 import { NoteToc } from "./NoteToc";
 import { ReadingModeToggle } from "./ReadingModeToggle";
+import { ShareButton } from "./ShareButton";
 import { NoteGraph } from "./NoteGraph";
 import { NotesList, type NoteListItem } from "./NotesList";
 
@@ -141,7 +142,7 @@ export async function NoteView({
   const local = localGraph(index, note.id);
 
   const toolButton =
-    "border border-border px-3 py-1.5 text-sm text-muted hover:border-foreground/50 hover:text-foreground";
+    "border border-border px-3 py-1.5 text-sm text-muted hover:border-accent/60 hover:text-accent";
 
   return (
     <div className="note-reading relative mx-auto w-full max-w-2xl px-6 py-10">
@@ -170,6 +171,10 @@ export async function NoteView({
           </div>
           {note.summary && <p className="mt-3 text-muted">{note.summary}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
+            <ReadingModeToggle
+              label={dict.notes.readingMode}
+              className={toolButton}
+            />
             <AiCopyButton
               prompt={prompt}
               labels={{
@@ -177,6 +182,7 @@ export async function NoteView({
                 copied: dict.notes.copied,
                 failed: dict.notes.copyFailed,
               }}
+              className={toolButton}
             />
             <CopyButton
               text={noteAsMarkdown(index, note, locale)}
@@ -184,8 +190,9 @@ export async function NoteView({
               copiedLabel={dict.notes.copiedMarkdown}
               className={toolButton}
             />
-            <ReadingModeToggle
-              label={dict.notes.readingMode}
+            <ShareButton
+              title={note.title}
+              labels={{ share: dict.notes.share, copied: dict.notes.linkCopied }}
               className={toolButton}
             />
           </div>
@@ -229,7 +236,7 @@ export async function NoteView({
                 <li key={n.id}>
                   <Link
                     href={`/${locale}${n.path}/`}
-                    className="underline underline-offset-4 hover:text-muted"
+                    className="underline decoration-accent/60 underline-offset-4 transition-colors hover:text-accent"
                   >
                     {n.title}
                   </Link>
@@ -245,8 +252,8 @@ export async function NoteView({
         </section>
       </article>
 
-      {/* Right gutter on wide screens: headings of this note. */}
-      <aside className="absolute top-0 left-full hidden h-full w-56 pt-10 xl:block">
+      {/* Left gutter on wide screens: headings of this note. */}
+      <aside className="absolute top-0 right-full hidden h-full w-56 pt-10 xl:block">
         <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto">
           <NoteToc
             key={note.id}

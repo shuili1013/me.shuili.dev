@@ -69,7 +69,7 @@ export function NoteToc({ containerId, title }: { containerId: string; title: st
                 item.level === 3 ? "pl-7" : "pl-4"
               } ${
                 active === item.id
-                  ? "border-foreground text-foreground"
+                  ? "border-accent text-accent"
                   : "border-transparent text-muted hover:text-foreground"
               }`}
             >

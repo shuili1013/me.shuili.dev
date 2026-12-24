@@ -10,6 +10,8 @@
   --muted: #6b6b6b;
   --border: #dcdcd8;
   --card: #ffffff;
+  /* Theme colour #fbe1a4, darkened for text on the light background (5:1). */
+  --accent: #8a6100;
 }
 
 /* Dark is the default look (osga-style) */
@@ -19,6 +21,7 @@
   --muted: #808080;
   --border: #242424;
   --card: #121212;
+  --accent: #fbe1a4;
 }
 
 @theme inline {
@@ -27,6 +30,7 @@
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-card: var(--card);
+  --color-accent: var(--accent);
   --font-mono: var(--font-cubic), var(--font-geist-mono), ui-monospace,
     "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", monospace;
   --font-sans: var(--font-mono);
@@ -34,6 +38,16 @@
 
 html {
   scroll-behavior: smooth;
+}
+
+/* Theme colour: selection and keyboard focus. */
+::selection {
+  background: #fbe1a4;
+  color: #1a1a1a;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 body {

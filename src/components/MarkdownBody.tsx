@@ -219,7 +219,7 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
     h3: heading("h3", "mt-8 mb-2 text-lg font-semibold", seen),
     h4: heading("h4", "mt-6 mb-2 font-semibold", seen),
     blockquote: ({ children }) => (
-      <blockquote className="my-4 border-l-2 border-border pl-4 text-muted">
+      <blockquote className="my-4 border-l-2 border-accent/60 pl-4 text-muted">
         {children}
       </blockquote>
     ),
@@ -313,7 +313,10 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
           {children}
         </span>
       ) : href.startsWith("/") || href.startsWith("#") ? (
-        <Link href={href} className="underline underline-offset-4">
+        <Link
+          href={href}
+          className="underline decoration-accent/60 underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
+        >
           {children}
         </Link>
       ) : (
@@ -321,7 +324,7 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
           href={href}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-4 hover:text-muted"
+          className="underline decoration-accent/60 underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
         >
           {children}
         </a>

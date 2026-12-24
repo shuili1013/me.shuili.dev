@@ -77,7 +77,7 @@ export function Nav({
                 key={i}
                 href={href}
                 className={`transition-colors hover:text-foreground ${
-                  isActive(href) ? "text-foreground" : "text-muted"
+                  isActive(href) ? "text-accent" : "text-muted"
                 }`}
               >
                 {label}

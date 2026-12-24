@@ -19,6 +19,7 @@ function themeColors() {
     muted: v("--muted", "#808080"),
     border: v("--border", "#242424"),
     bg: v("--background", "#0b0b0b"),
+    accent: v("--accent", "#fbe1a4"),
   };
 }
 
@@ -77,7 +78,7 @@ export function NoteGraph({
         .nodeLabel(() => "")
         .linkColor((l) => {
           const on = hover && (idOf(l.source) === hover || idOf(l.target) === hover);
-          return on ? colors.fg : colors.border;
+          return on ? colors.accent : colors.border;
         })
         .linkWidth((l) =>
           hover && (idOf(l.source) === hover || idOf(l.target) === hover) ? 1.5 : 1,
@@ -89,11 +90,11 @@ export function NoteGraph({
           ctx.globalAlpha = on ? 1 : 0.25;
           ctx.beginPath();
           ctx.arc(node.x!, node.y!, r, 0, 2 * Math.PI);
-          ctx.fillStyle = isCurrent || node.id === hover ? colors.fg : colors.muted;
+          ctx.fillStyle = isCurrent || node.id === hover ? colors.accent : colors.muted;
           ctx.fill();
           if (isCurrent) {
             ctx.lineWidth = 1.5 / scale;
-            ctx.strokeStyle = colors.fg;
+            ctx.strokeStyle = colors.accent;
             ctx.beginPath();
             ctx.arc(node.x!, node.y!, r + 3 / scale + 1, 0, 2 * Math.PI);
             ctx.stroke();

@@ -29,7 +29,7 @@ export function ReadingModeToggle({ label, className = "" }: { label: string; cl
       onClick={toggle}
       aria-pressed={on}
       className={`inline-flex items-center gap-2 transition-colors ${className} ${
-        on ? "border-foreground/60 text-foreground" : ""
+        on ? "!border-accent !text-accent" : ""
       }`}
     >
       <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
