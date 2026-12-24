@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
+import { BACK, FORWARD, vtName } from "@/components/vt";
 import { notFound } from "next/navigation";
 import type { Locale } from "@/i18n/config";
 import { getDictionary, type Dictionary } from "@/i18n/dictionaries";
@@ -19,6 +21,7 @@ import { AiCopyButton } from "./AiCopyButton";
 import { NoteToc } from "./NoteToc";
 import { ReadingModeToggle } from "./ReadingModeToggle";
 import { ShareButton } from "./ShareButton";
+import { LinkPreviews, type NotePreview } from "./LinkPreviews";
 import { NoteGraph } from "./NoteGraph";
 import { NotesList, type NoteListItem } from "./NotesList";
 
@@ -85,6 +88,7 @@ export async function NotesIndexView({
         {index.notes.length > 0 && (
           <Link
             href={`/${locale}${base(scope)}/graph/`}
+            transitionTypes={FORWARD}
             className="shrink-0 text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
           >
             {dict.notes.graph} →
@@ -141,25 +145,41 @@ export async function NoteView({
   );
   const local = localGraph(index, note.id);
 
+  // Hover previews for every note this page links to (body + backlinks).
+  const previews: Record<string, NotePreview> = {};
+  for (const id of [...(index.outgoing.get(note.id) ?? []), ...(index.incoming.get(note.id) ?? [])]) {
+    const n = byId.get(id);
+    if (!n) continue;
+    previews[`/${locale}${n.path}/`] = {
+      title: n.title,
+      tags: n.tags,
+      summary: n.summary,
+      excerpt: plain(n.content).slice(0, 280),
+    };
+  }
+
   const toolButton =
     "border border-border px-3 py-1.5 text-sm text-muted hover:border-accent/60 hover:text-accent";
 
   return (
     <div className="note-reading relative mx-auto w-full max-w-2xl px-6 py-10">
-      <article>
+      <article id="note-article">
         <Link
           href={`/${locale}${base(scope)}/`}
+          transitionTypes={BACK}
           className="text-sm text-muted transition-colors hover:text-foreground"
         >
           {dict.notes.back}
         </Link>
 
         <header className="mt-6 mb-2">
-          <Scramble
-            as="h1"
-            text={note.title}
-            className="block text-2xl font-bold sm:text-3xl"
-          />
+          <ViewTransition name={vtName("note", note.path)} share="morph">
+            <Scramble
+              as="h1"
+              text={note.title}
+              className="block w-fit text-2xl font-bold sm:text-3xl"
+            />
+          </ViewTransition>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {note.isPrivate && <span>🔒 {dict.notes.private}</span>}
             <time dateTime={note.updatedAt}>
@@ -208,7 +228,7 @@ export async function NoteView({
         <hr className="my-10 border-border" />
 
         {local.links.length > 0 && (
-          <section className="mb-10">
+          <section data-reveal="self" className="mb-10">
             <h2 className="mb-3 text-sm font-semibold text-muted">
               {dict.notes.localGraph}
             </h2>
@@ -230,11 +250,12 @@ export async function NoteView({
           {backlinks.length === 0 ? (
             <p className="text-sm text-muted">{dict.notes.noBacklinks}</p>
           ) : (
-            <ul className="space-y-2">
+            <ul data-reveal="children" className="space-y-2">
               {backlinks.map((n) => (
                 <li key={n.id}>
                   <Link
                     href={`/${locale}${n.path}/`}
+                    transitionTypes={FORWARD}
                     className="underline decoration-accent/60 underline-offset-4 transition-colors hover:text-accent"
                   >
                     {n.title}
@@ -250,6 +271,8 @@ export async function NoteView({
           )}
         </section>
       </article>
+
+      <LinkPreviews containerId="note-article" previews={previews} />
 
       {/* Left gutter on wide screens: headings of this note. */}
       <aside className="absolute top-0 right-full mr-10 hidden h-full w-52 pt-10 xl:block">
@@ -280,6 +303,7 @@ export async function GraphView({
     <section className="mx-auto w-full max-w-5xl px-6 py-10">
       <Link
         href={`/${locale}${base(scope)}/`}
+        transitionTypes={BACK}
         className="text-sm text-muted transition-colors hover:text-foreground"
       >
         {dict.notes.back}

@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { GraphData, GraphNode } from "@/sanity/notes";
+import { startNavProgress } from "@/components/NavProgress";
+import { FORWARD } from "@/components/vt";
 
 type SimNode = GraphNode & { x?: number; y?: number };
 type SimLink = { source: string | SimNode; target: string | SimNode };
@@ -124,7 +126,9 @@ export function NoteGraph({
           el.style.cursor = node ? "pointer" : "grab";
         })
         .onNodeClick((node) => {
-          if (node.id !== currentId) router.push(`/${locale}${node.path}/`);
+          if (node.id === currentId) return;
+          startNavProgress();
+          router.push(`/${locale}${node.path}/`, { transitionTypes: FORWARD });
         })
         .cooldownTicks(120)
         .onEngineStop(() => {

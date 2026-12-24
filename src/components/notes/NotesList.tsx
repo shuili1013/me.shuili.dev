@@ -1,7 +1,9 @@
 "use client";
 
+import { FORWARD, vtName } from "@/components/vt";
+import { ViewTransition } from "react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export interface NoteListItem {
   title: string;
@@ -37,6 +39,37 @@ export function NotesList({
     );
   }, [notes, active, query]);
 
+  // FLIP: when the filter changes, slide kept rows to their new place and fade
+  // new ones in, instead of the list jumping.
+  const listRef = useRef<HTMLUListElement>(null);
+  const prevTops = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const ul = listRef.current;
+    if (!ul) return;
+    const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches && prevTops.current.size > 0;
+    const next = new Map<string, number>();
+    const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+    for (const li of Array.from(ul.children) as HTMLElement[]) {
+      const key = li.dataset.key ?? "";
+      const top = li.getBoundingClientRect().top;
+      next.set(key, top);
+      if (!animate) continue;
+      const prev = prevTops.current.get(key);
+      if (prev === undefined) {
+        li.animate(
+          [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+          { duration: 220, easing },
+        );
+      } else if (prev !== top) {
+        li.animate([{ transform: `translateY(${prev - top}px)` }, { transform: "none" }], {
+          duration: 280,
+          easing,
+        });
+      }
+    }
+    prevTops.current = next;
+  }, [shown]);
+
   if (notes.length === 0) return <p className="text-muted">{labels.empty}</p>;
 
   const tagButton = (tag: string | null, text: string) => (
@@ -70,14 +103,20 @@ export function NotesList({
       {shown.length === 0 ? (
         <p className="text-muted">{labels.noResults}</p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul
+          ref={listRef}
+          data-reveal="children"
+          className="divide-y divide-border border-y border-border"
+        >
           {shown.map((n) => (
-            <li key={n.path}>
+            <li key={n.path} data-key={n.path}>
               <Link
                 href={`/${locale}${n.path}/`}
-                className="group block py-4 transition-colors"
+                transitionTypes={FORWARD}
+                className="group block py-4 transition-[padding] duration-200 hover:pl-2"
               >
                 <div className="flex items-baseline justify-between gap-4">
+                  <ViewTransition name={vtName("note", n.path)} share="morph">
                   <span className="font-semibold transition-colors group-hover:text-accent">
                     {n.isPrivate && (
                       <span className="mr-2 text-xs text-muted" title={labels.private}>
@@ -86,6 +125,7 @@ export function NotesList({
                     )}
                     {n.title}
                   </span>
+                  </ViewTransition>
                   <time className="shrink-0 text-xs text-muted">{n.updatedAt.slice(0, 10)}</time>
                 </div>
                 {n.summary && <p className="mt-1 text-sm text-muted">{n.summary}</p>}

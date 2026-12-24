@@ -1,3 +1,5 @@
+import { BACK, vtName } from "@/components/vt";
+import { ViewTransition } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -56,17 +58,20 @@ export default async function PostPage({
     <article className="mx-auto w-full max-w-2xl px-6 py-10">
       <Link
         href={`/${locale}/blog`}
+        transitionTypes={BACK}
         className="text-sm text-muted transition-colors hover:text-foreground"
       >
         {dict.post.backToWork}
       </Link>
 
       <header className="mt-6 mb-2">
-        <Scramble
-          as="h1"
-          text={post.title}
-          className="block text-2xl font-bold sm:text-3xl"
-        />
+        <ViewTransition name={vtName("post", post.slug)} share="morph">
+          <Scramble
+            as="h1"
+            text={post.title}
+            className="block w-fit text-2xl font-bold sm:text-3xl"
+          />
+        </ViewTransition>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           {post.date && <time>{post.date}</time>}
           {post.client && <span>{post.client}</span>}
@@ -127,6 +132,7 @@ export default async function PostPage({
       <hr className="my-10 border-border" />
       <Link
         href={`/${locale}`}
+        transitionTypes={BACK}
         className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
       >
         {dict.post.backHome}

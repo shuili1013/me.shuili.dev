@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { NavProgress } from "@/components/NavProgress";
 import { LocaleHtml } from "@/components/LocaleHtml";
 import { locales, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -56,6 +57,7 @@ export default async function LocaleLayout({
   return (
     <>
       <LocaleHtml locale={locale} />
+      <NavProgress />
       <Nav
         locale={locale}
         wordmark={t(settings.wordmark, locale)}

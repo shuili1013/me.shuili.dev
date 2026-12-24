@@ -32,7 +32,7 @@ export const CopyIcon = () => (
 );
 
 export const CheckIcon = () => (
-  <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
+  <svg aria-hidden viewBox="0 0 16 16" className="pop h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8">
     <path d="M3 8.5l3 3 7-7" />
   </svg>
 );

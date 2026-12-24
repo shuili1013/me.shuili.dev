@@ -1,3 +1,4 @@
+import { FORWARD } from "./vt";
 import Link from "next/link";
 import { MarkdownAsync, type Components } from "react-markdown";
 import rehypeShiki from "@shikijs/rehype";
@@ -114,7 +115,7 @@ function PdfEmbed({ src, name, labels }: { src: string; name: string; labels: Fi
 /** Compact box for a PDF (`…pdf#card`): click to open, plus a download link. */
 function PdfCard({ src, name, labels }: { src: string; name: string; labels: FileLabels }) {
   return (
-    <div className="my-3 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm transition-colors hover:border-accent/60">
+    <div className="my-3 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm transition-[border-color,translate,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/10">
       <span
         aria-hidden
         className="flex h-9 w-8 shrink-0 items-center justify-center rounded border border-accent/50 text-[10px] font-bold text-accent"
@@ -143,7 +144,7 @@ function FileCard({ src, name, labels }: { src: string; name: string; labels: Fi
   return (
     <a
       href={`${src}${src.includes("?") ? "&" : "?"}dl=${encodeURIComponent(name)}`}
-      className="my-4 flex items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3 text-sm transition-colors hover:border-foreground/40"
+      className="my-4 flex items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3 text-sm transition-[border-color,translate,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/10"
     >
       <span className="truncate">📎 {name}</span>
       <span className="shrink-0 text-muted">{labels.download} ↓</span>
@@ -246,6 +247,7 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
           alt={alt ?? ""}
           title={title}
           loading="lazy"
+          data-reveal="self"
           className="my-6 w-full rounded-lg border border-border"
         />
       );
@@ -351,6 +353,7 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
       ) : href.startsWith("/") || href.startsWith("#") ? (
         <Link
           href={href}
+          transitionTypes={href.startsWith("/") ? FORWARD : undefined}
           className="underline decoration-accent/60 underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
         >
           {children}

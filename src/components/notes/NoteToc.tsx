@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 interface TocItem {
   id: string;
@@ -9,12 +9,14 @@ interface TocItem {
 }
 
 /**
- * "On this page": built from the headings MarkdownBody rendered inside
- * #`containerId` (so ids always match), with the section being read highlighted.
+ * 目錄: built from the headings MarkdownBody rendered inside #`containerId`
+ * (so ids always match). The accent bar slides to the section being read.
  */
 export function NoteToc({ containerId, title }: { containerId: string; title: string }) {
   const [items, setItems] = useState<TocItem[]>([]);
   const [active, setActive] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
     const root = document.getElementById(containerId);
@@ -49,14 +51,31 @@ export function NoteToc({ containerId, title }: { containerId: string; title: st
     };
   }, [containerId]);
 
+  // Move the indicator to the active entry.
+  useLayoutEffect(() => {
+    const el = active
+      ? list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(active)}"]`)
+      : null;
+    setBar(el ? { top: el.offsetTop, height: el.offsetHeight } : null);
+    // Keep it visible when the TOC itself scrolls.
+    el?.scrollIntoView({ block: "nearest" });
+  }, [active, items]);
+
   if (items.length < 2) return null;
 
   return (
     <nav aria-label={title} className="text-sm">
       <p className="mb-3 font-semibold">{title}</p>
-      <ul className="border-l border-border">
+      <ul ref={list} className="relative border-l border-border">
+        {bar && (
+          <span
+            aria-hidden
+            className="absolute -left-px w-px bg-accent transition-[top,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ top: bar.top, height: bar.height }}
+          />
+        )}
         {items.map((item) => (
-          <li key={item.id}>
+          <li key={item.id} data-id={item.id}>
             <a
               href={`#${item.id}`}
               onClick={(e) => {
@@ -65,12 +84,8 @@ export function NoteToc({ containerId, title }: { containerId: string; title: st
                 history.replaceState(null, "", `#${item.id}`);
                 setActive(item.id);
               }}
-              className={`-ml-px block border-l py-1 transition-colors ${
-                item.level === 3 ? "pl-7" : "pl-4"
-              } ${
-                active === item.id
-                  ? "border-accent text-accent"
-                  : "border-transparent text-muted hover:text-foreground"
+              className={`block py-1 transition-colors ${item.level === 3 ? "pl-7" : "pl-4"} ${
+                active === item.id ? "text-accent" : "text-muted hover:text-foreground"
               }`}
             >
               {item.text}

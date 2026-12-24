@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Locale } from "@/i18n/config";
@@ -45,6 +46,9 @@ export function Nav({
     href === base ? path === base : path === href || path.startsWith(`${href}/`);
 
   return (
+    // Named only during React (route) transitions, so the theme toggle's own
+    // view transition still sweeps over the header. Pinned in globals.css.
+    <ViewTransition name="site-header">
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-6">
         {wordmark ? (
@@ -92,5 +96,6 @@ export function Nav({
         </div>
       </div>
     </header>
+    </ViewTransition>
   );
 }

@@ -1,3 +1,5 @@
+import { FORWARD, vtName } from "./vt";
+import { ViewTransition } from "react";
 import Link from "next/link";
 import type { PostMeta } from "@/sanity/types";
 import type { Locale } from "@/i18n/config";
@@ -6,10 +8,13 @@ export function PostCard({ post, locale }: { post: PostMeta; locale: Locale }) {
   return (
     <Link
       href={`/${locale}/blog/${post.slug}`}
-      className="group flex items-start justify-between gap-4 py-4 transition-colors hover:bg-card"
+      transitionTypes={FORWARD}
+      className="group flex items-start justify-between gap-4 py-4 transition-[background-color,padding] duration-200 hover:bg-card hover:pl-2"
     >
       <div>
-        <p className="font-bold group-hover:underline">{post.title}</p>
+        <ViewTransition name={vtName("post", post.slug)} share="morph">
+          <p className="w-fit font-bold transition-colors group-hover:text-accent">{post.title}</p>
+        </ViewTransition>
         {post.client && <p className="text-muted">{post.client}</p>}
         {post.summary && <p className="mt-1 text-muted">{post.summary}</p>}
         {post.tags.length > 0 && (

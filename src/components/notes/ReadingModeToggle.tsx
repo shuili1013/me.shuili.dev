@@ -17,6 +17,12 @@ export function ReadingModeToggle({ label, className = "" }: { label: string; cl
   const toggle = () => {
     const next = !document.documentElement.classList.contains("reading");
     document.documentElement.classList.toggle("reading", next);
+    // Quick fade so the font swap doesn't jump.
+    for (const el of document.querySelectorAll<HTMLElement>(".note-reading")) {
+      el.classList.remove("font-swap");
+      void el.offsetWidth; // restart the animation
+      el.classList.add("font-swap");
+    }
     try {
       localStorage.setItem("reading", next ? "1" : "0");
     } catch {}

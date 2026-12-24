@@ -54,7 +54,10 @@ export function WorkList({
         </div>
       )}
 
-      <ul className="divide-y divide-border border-y border-border">
+      <ul
+        data-reveal="children"
+        className="divide-y divide-border border-y border-border"
+      >
         {shown.map((post) => (
           <li key={post.slug}>
             <PostCard post={post} locale={locale} />

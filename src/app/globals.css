@@ -131,3 +131,155 @@ body {
 .reading .note-reading .code-font {
   font-family: var(--font-code), var(--font-reading), ui-monospace, monospace;
 }
+
+/* ── Page transitions (React <ViewTransition> in [locale]/template.tsx) ──────
+   Low-key: the old page leaves fast, the new one arrives a touch slower and
+   overlaps so there's never a blank frame. Direction is a short 24px drift. */
+:root {
+  --vt-out: 140ms;
+  --vt-in: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(.page) {
+  animation: var(--vt-out) ease-in both vt-fade-out;
+}
+::view-transition-new(.page) {
+  animation: var(--vt-in) var(--ease-out) 60ms both vt-rise-in;
+}
+::view-transition-old(.nav-forward) {
+  animation: var(--vt-out) ease-in both vt-out-left;
+}
+::view-transition-new(.nav-forward) {
+  animation: var(--vt-in) var(--ease-out) 60ms both vt-in-right;
+}
+::view-transition-old(.nav-back) {
+  animation: var(--vt-out) ease-in both vt-out-right;
+}
+::view-transition-new(.nav-back) {
+  animation: var(--vt-in) var(--ease-out) 60ms both vt-in-left;
+}
+/* Titles shared between a list and its page morph into place. */
+::view-transition-group(.morph) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out);
+}
+/* The header never moves. */
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+@keyframes vt-fade-out {
+  to { opacity: 0; }
+}
+@keyframes vt-rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes vt-out-left {
+  to { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes vt-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes vt-out-right {
+  to { opacity: 0; transform: translateX(24px); }
+}
+@keyframes vt-in-left {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+
+/* ── Navigation progress bar (NavProgress) ── */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 110;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+.nav-progress[data-state="loading"] {
+  opacity: 1;
+  transform: scaleX(0.85);
+  transition: transform 8s cubic-bezier(0.08, 0.8, 0.2, 1), opacity 0.1s;
+}
+.nav-progress[data-state="done"] {
+  opacity: 0;
+  transform: scaleX(1);
+  transition: transform 0.2s ease-out, opacity 0.3s 0.15s;
+}
+::view-transition-group(nav-progress) {
+  animation: none;
+  z-index: 110;
+}
+
+/* ── Scroll reveal: data-reveal="self" | "children". Scroll-driven (no JS):
+   items fade up as they enter the viewport; anything already on screen just
+   shows. Browsers without animation-timeline simply don't animate. ── */
+@supports (animation-timeline: view()) {
+  [data-reveal="self"],
+  [data-reveal="children"] > * {
+    animation: reveal-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
+}
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+/* ── Micro-interactions ── */
+button:not(:disabled) {
+  transition-property: color, background-color, border-color, transform;
+  transition-duration: 150ms;
+}
+button:not(:disabled):active {
+  transform: scale(0.96);
+}
+.pop {
+  animation: pop 260ms var(--ease-out);
+}
+@keyframes pop {
+  0% { transform: scale(0.5); }
+  60% { transform: scale(1.15); }
+}
+/* Reading-mode font swap: a quick fade instead of a hard jump. */
+.font-swap {
+  animation: font-swap 260ms ease-out;
+}
+@keyframes font-swap {
+  from { opacity: 0.35; }
+}
+/* [[link]] hover preview */
+.link-preview {
+  animation: preview-in 160ms var(--ease-out);
+}
+@keyframes preview-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  [data-reveal="self"],
+  [data-reveal="children"] > *,
+  .pop,
+  .font-swap,
+  .link-preview {
+    animation: none !important;
+  }
+  button:not(:disabled):active {
+    transform: none;
+  }
+}

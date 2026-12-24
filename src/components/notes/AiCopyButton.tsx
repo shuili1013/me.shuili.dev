@@ -44,7 +44,9 @@ export function AiCopyButton({
       title={`${Math.round(prompt.length / 1000)}k chars`}
       className={`inline-flex items-center gap-2 transition-colors ${className}`}
     >
-      <span aria-hidden>{state === "copied" ? "✓" : "✦"}</span>
+      <span aria-hidden className={state === "copied" ? "pop text-accent" : ""}>
+        {state === "copied" ? "✓" : "✦"}
+      </span>
       {state === "copied" ? labels.copied : state === "failed" ? labels.failed : labels.copy}
     </button>
   );

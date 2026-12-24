@@ -1,3 +1,5 @@
+import { FORWARD, vtName } from "@/components/vt";
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -126,7 +128,7 @@ export default async function HomePage({
             text={dict.home.sectionSkills}
             className="mt-16 mb-6 block text-2xl font-bold"
           />
-          <div className="flex flex-wrap gap-2">
+          <div data-reveal="children" className="flex flex-wrap gap-2">
             {profile.skills.map((skill, i) => (
               <span key={i} className="border border-border px-3 py-1 text-muted">
                 {t(skill, locale)}
@@ -144,7 +146,7 @@ export default async function HomePage({
             text={dict.home.sectionExperience}
             className="mt-16 mb-6 block text-2xl font-bold"
           />
-          <ul className="space-y-6">
+          <ul data-reveal="children" className="space-y-6">
             {profile.experience.map((item, i) => {
               const title = t(item.title, locale);
               const client = t(item.client, locale);
@@ -177,6 +179,7 @@ export default async function HomePage({
                     {item.postSlug && (
                       <Link
                         href={`/${locale}/blog/${item.postSlug}`}
+                        transitionTypes={FORWARD}
                         className="mt-2 inline-block border border-border px-3 py-1 text-sm text-muted transition-colors hover:text-foreground"
                       >
                         {dict.home.readPost}
@@ -202,20 +205,29 @@ export default async function HomePage({
             />
             <Link
               href={`/${locale}/blog`}
+              transitionTypes={FORWARD}
               className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
             >
               {dict.home.viewAllWork}
             </Link>
           </div>
-          <ul className="divide-y divide-border border-y border-border">
+          <ul
+            data-reveal="children"
+            className="divide-y divide-border border-y border-border"
+          >
             {posts.map((post) => (
               <li key={post.slug}>
                 <Link
                   href={`/${locale}/blog/${post.slug}`}
-                  className="group flex items-start justify-between gap-4 py-4 transition-colors hover:bg-card"
+                  transitionTypes={FORWARD}
+                  className="group flex items-start justify-between gap-4 py-4 transition-[background-color,padding] duration-200 hover:bg-card hover:pl-2"
                 >
                   <div>
-                    <p className="font-bold group-hover:underline">{post.title}</p>
+                    <ViewTransition name={vtName("post", post.slug)} share="morph">
+                      <p className="w-fit font-bold transition-colors group-hover:text-accent">
+                        {post.title}
+                      </p>
+                    </ViewTransition>
                     {post.summary && (
                       <p className="mt-1 text-muted">{post.summary}</p>
                     )}
