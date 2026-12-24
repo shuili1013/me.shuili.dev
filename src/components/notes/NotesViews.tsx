@@ -191,7 +191,6 @@ export async function NoteView({
               className={toolButton}
             />
             <ShareButton
-              title={note.title}
               labels={{ share: dict.notes.share, copied: dict.notes.linkCopied }}
               className={toolButton}
             />

@@ -62,7 +62,7 @@ export const note = defineType({
       name: "content",
       title: "內文（Markdown）",
       description:
-        "用 [[筆記標題]] 連到其他筆記（[[標題|顯示文字]] 可以換顯示的字）。圖片、.glb 模型、PDF 等檔案直接拖進來就會上傳；PDF 單獨一行時會直接嵌在頁面裡。",
+        "用 [[筆記標題]] 連到其他筆記（[[標題|顯示文字]] 可以換顯示的字）。圖片、.glb 模型、PDF 等檔案直接拖進來就會上傳；PDF 單獨一行時會直接嵌在頁面裡預覽；網址最後加上 #card（例如 [講義.pdf](https://…pdf#card)）就會改成小方框。",
       type: "markdown",
       components: { input: PostMarkdownInput },
     }),

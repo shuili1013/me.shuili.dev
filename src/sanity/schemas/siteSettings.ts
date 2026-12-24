@@ -114,7 +114,7 @@ const uiGroups: { name: string; title: string; fields: Record<string, string> }[
       copiedMarkdown: "複製 Markdown 成功的提示",
       readingMode: "「閱讀模式」切換按鈕",
       share: "「分享」按鈕",
-      linkCopied: "分享時改為複製連結後的提示",
+      linkCopied: "按「分享」複製連結後的提示",
     },
   },
 ];

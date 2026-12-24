@@ -297,8 +297,9 @@ export function extractPdfLinks(md: string): { name: string; url: string }[] {
   const found = new Map<string, string>();
   mapOutsideCode(md, (text) => {
     for (const m of text.matchAll(/!?\[([^\]]*)\]\((\S+?)(?:\s+"[^"]*")?\)/g)) {
-      if (isPdfUrl(m[2]) && !found.has(m[2])) {
-        found.set(m[2], m[1].trim() || decodeURIComponent(m[2].split("/").pop() ?? ""));
+      const url = m[2].split("#")[0]; // drop #card etc.
+      if (isPdfUrl(url) && !found.has(url)) {
+        found.set(url, m[1].trim() || decodeURIComponent(url.split("/").pop() ?? ""));
       }
     }
     return text;

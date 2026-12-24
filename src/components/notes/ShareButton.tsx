@@ -3,30 +3,18 @@
 import { useState } from "react";
 import { CheckIcon, copyText } from "@/components/CopyButton";
 
-/** Native share sheet where available (phones); otherwise copies the link. */
+/** Copies the note's link. */
 export function ShareButton({
-  title,
   labels,
   className = "",
 }: {
-  title: string;
   labels: { share: string; copied: string };
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
   const onClick = async () => {
-    const url = location.href.split("#")[0];
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, url });
-        return;
-      } catch (e) {
-        // User closed the sheet: done. Anything else: fall back to copying.
-        if ((e as DOMException).name === "AbortError") return;
-      }
-    }
-    if (await copyText(url)) {
+    if (await copyText(location.href.split("#")[0])) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }

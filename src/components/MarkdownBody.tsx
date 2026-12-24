@@ -19,7 +19,8 @@ import { ModelViewer, type ModelLabels } from "./ModelViewer";
 // HTML is not rendered).
 // - `![caption](file.glb)`, or a .glb link alone on its line → 3D viewer
 // - other images → full width
-// - a link to a PDF alone on its line → embedded PDF viewer
+// - a link to a PDF alone on its line → embedded PDF viewer; add `#card` to
+//   the URL (….pdf#card) for a compact box instead
 // - a link to another uploaded file alone on its line → download card
 // - links to MISSING_NOTE_HREF (unresolved [[wikilinks]]) → greyed-out text
 
@@ -110,6 +111,34 @@ function PdfEmbed({ src, name, labels }: { src: string; name: string; labels: Fi
   );
 }
 
+/** Compact box for a PDF (`…pdf#card`): click to open, plus a download link. */
+function PdfCard({ src, name, labels }: { src: string; name: string; labels: FileLabels }) {
+  return (
+    <div className="my-3 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm transition-colors hover:border-accent/60">
+      <span
+        aria-hidden
+        className="flex h-9 w-8 shrink-0 items-center justify-center rounded border border-accent/50 text-[10px] font-bold text-accent"
+      >
+        PDF
+      </span>
+      <a
+        href={src}
+        target="_blank"
+        rel="noreferrer"
+        className="min-w-0 flex-1 truncate transition-colors hover:text-accent"
+      >
+        {name}
+      </a>
+      <a
+        href={`${src}?dl=${encodeURIComponent(name)}`}
+        className="shrink-0 text-muted transition-colors hover:text-accent"
+      >
+        {labels.download} ↓
+      </a>
+    </div>
+  );
+}
+
 function FileCard({ src, name, labels }: { src: string; name: string; labels: FileLabels }) {
   return (
     <a
@@ -173,6 +202,13 @@ function components(modelLabels: ModelLabels, fileLabels: FileLabels): Component
         return <Model src={solo.href} caption={caption} labels={modelLabels} />;
       }
       if (solo && isPdfUrl(solo.href)) {
+        // `[name](….pdf#card)` → compact box instead of the embedded viewer.
+        const [url, hash] = solo.href.split("#");
+        if (hash === "card") {
+          return (
+            <PdfCard src={url} name={solo.text || fileName(url)} labels={fileLabels} />
+          );
+        }
         return (
           <PdfEmbed
             src={solo.href}
