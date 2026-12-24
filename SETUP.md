@@ -57,19 +57,12 @@ or paste an image or a `.glb`/`.gltf` file into the editor and it uploads and
 inserts `![](url)` at the cursor. A model URL renders as a 3D viewer, and the
 text in the brackets — `![說明](url)` — becomes its caption.
 
-### Converting posts written before Markdown
+### Posts written before Markdown
 
-Older posts keep their old fields (cover, rich-text body, 3D models, section
-order) under a collapsed "舊版內容" group and still render from them until the
-Markdown body is filled in. To convert them all at once, create a token with
-Editor rights at sanity.io/manage → API → Tokens, then:
-
-```bash
-SANITY_WRITE_TOKEN=xxx npx tsx scripts/migrate-to-markdown.ts          # dry run, prints the Markdown
-SANITY_WRITE_TOKEN=xxx npx tsx scripts/migrate-to-markdown.ts --write  # save it
-```
-
-Posts that already have Markdown are skipped; old fields are left untouched.
+The old post fields (cover, rich-text body, 3D models, section order) are no
+longer in the Studio. Their data stays in the dataset, and the site still
+renders it for a post whose Markdown body is empty, so paste the Markdown in
+before removing it ("Unknown fields" → Remove in the Studio).
 
 ## 4. Deploy the site to Cloudflare Pages
 
