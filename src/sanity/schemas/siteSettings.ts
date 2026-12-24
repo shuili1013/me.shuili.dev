@@ -109,7 +109,7 @@ const uiGroups: { name: string; title: string; fields: Record<string, string> }[
       updated: "「更新於」",
       back: "「所有筆記」返回連結",
       private: "私人筆記的標記",
-      toc: "右側「本頁目錄」標題",
+      toc: "左側「目錄」標題",
       copyMarkdown: "「複製 Markdown」按鈕",
       copiedMarkdown: "複製 Markdown 成功的提示",
       readingMode: "「閱讀模式」切換按鈕",

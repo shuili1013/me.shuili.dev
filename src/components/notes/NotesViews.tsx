@@ -252,7 +252,7 @@ export async function NoteView({
       </article>
 
       {/* Left gutter on wide screens: headings of this note. */}
-      <aside className="absolute top-0 right-full hidden h-full w-56 pt-10 xl:block">
+      <aside className="absolute top-0 right-full mr-10 hidden h-full w-52 pt-10 xl:block">
         <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto">
           <NoteToc
             key={note.id}
