@@ -4,6 +4,7 @@ import { localeMarkdown } from "./localeMarkdown";
 import { siteSettings } from "./siteSettings";
 import { profile } from "./profile";
 import { post } from "./post";
+import { note } from "./note";
 
 export const schemaTypes: SchemaTypeDefinition[] = [
   localeString,
@@ -12,4 +13,5 @@ export const schemaTypes: SchemaTypeDefinition[] = [
   siteSettings,
   profile,
   post,
+  note,
 ];

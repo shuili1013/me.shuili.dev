@@ -78,7 +78,7 @@ before removing it ("Unknown fields" → Remove in the Studio).
   `main`), copy the URL.
 - Sanity → **API → Webhooks** → add webhook → paste the URL, dataset
   `production`, trigger on create/update/delete, filter
-  `_type in ["siteSettings", "profile", "post"]`, drafts **off**. Now publishing
+  `_type in ["siteSettings", "profile", "post", "note"]`, drafts **off**. Now publishing
   in the Studio rebuilds the site automatically.
 
 ## Local development
@@ -88,3 +88,47 @@ npm run dev        # site at http://localhost:3000, Studio at /edit
 npm run studio     # standalone Studio at http://localhost:3333/edit
 npm run typecheck  # tsc --noEmit
 ```
+
+## Notes (`/notes`)
+
+An Obsidian-style knowledge base. In the Studio: **筆記 → 公開筆記 / 私人筆記**.
+
+- Bodies are Markdown, same editor as posts. Link notes with `[[標題]]`,
+  `[[標題|顯示文字]]` or `[[標題#小標題]]`; a note's aliases work too. Links to
+  notes that don't exist are shown greyed out.
+- Drag any file into the editor: images and `.glb` models embed; other files
+  are inserted as `[name](url)`. A PDF alone on its line is embedded as a
+  viewer, other files become a download card.
+- Pages: `/notes` (search + tags), `/notes/<slug>` (backlinks, local graph,
+  "引用給 AI"), `/notes/graph` (whole graph).
+- "引用給 AI" copies a prompt with the note, the notes it links to and that
+  link to it, and the text of its PDFs (extracted at build time), wrapped in
+  `<note>` / `<linked_notes>` / `<backlinks>` / `<attachments>` tags.
+- Make sure the Sanity webhook filter includes `"note"` (see above), or
+  publishing a note won't rebuild the site.
+
+### Private notes
+
+A private note's document id starts with `private.` — Sanity never returns
+those to unauthenticated reads, even in a public dataset. Create one from
+**私人筆記 → 新增私人筆記**, or use **改成私人 / 改成公開** in a note's action
+menu. Public pages never link to, list or graph private notes.
+
+Private notes are rendered under `/<locale>/notes/private/` only when the build
+has `NOTES_PRIVATE=1` and a read token. **Lock the path first**, then turn it on:
+
+1. Cloudflare dashboard → **Zero Trust → Access → Applications → Add an
+   application → Self-hosted**. Add these destinations (hostname + path):
+   - `me.shuili.dev` / `en/notes/private`
+   - `me.shuili.dev` / `zh-TW/notes/private`
+   - the same two paths on your `*.pages.dev` hostname
+   Policy: **Allow**, include **Emails** = your email. Save, then open
+   `https://me.shuili.dev/en/notes/private/` in a private window and check
+   that it asks you to log in.
+2. Sanity → **API → Tokens** → add a token with **Viewer** rights.
+3. Cloudflare Pages → Settings → Environment variables (Production):
+   `SANITY_READ_TOKEN` = the token, `NOTES_PRIVATE` = `1`. Redeploy.
+
+Files uploaded to Sanity (PDFs, images) are always public URLs — long and
+unguessable, but not protected. Don't upload anything truly sensitive.
+

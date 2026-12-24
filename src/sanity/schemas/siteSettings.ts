@@ -24,6 +24,7 @@ const iconTitles: Record<SocialIcon, string> = {
 const linkTypeTitles = {
   home: "首頁",
   blog: "網誌列表",
+  notes: "筆記",
   path: "站內其他頁面",
   external: "外部網址",
 };
@@ -79,6 +80,33 @@ const uiGroups: { name: string; title: string; fields: Record<string, string> }[
       modelZoomIn: "3D「放大」按鈕的無障礙標籤",
       modelZoomOut: "3D「縮小」按鈕的無障礙標籤",
       modelReset: "3D「重設視角」按鈕的無障礙標籤",
+      fileOpen: "PDF / 檔案的「開啟」連結",
+      fileDownload: "檔案卡片的「下載」",
+      pdfFallback: "瀏覽器無法預覽 PDF 時的文字",
+      missingNote: "指向不存在筆記的 [[連結]] 的提示",
+    },
+  },
+  {
+    name: "notes",
+    title: "筆記",
+    fields: {
+      title: "列表頁標題",
+      subtitle: "列表頁副標題",
+      empty: "沒有筆記時顯示的文字",
+      search: "搜尋框提示文字",
+      noResults: "搜尋沒有結果時的文字",
+      all: "「全部」標籤按鈕",
+      graph: "「關係圖」連結與頁面標題",
+      graphHint: "關係圖操作提示",
+      backlinks: "「反向連結」區塊標題",
+      noBacklinks: "沒有反向連結時的文字",
+      localGraph: "筆記旁小關係圖的標題",
+      copyForAi: "「引用給 AI」按鈕",
+      copied: "複製成功的提示",
+      copyFailed: "複製失敗的提示",
+      updated: "「更新於」",
+      back: "「所有筆記」返回連結",
+      private: "私人筆記的標記",
     },
   },
 ];
@@ -207,7 +235,7 @@ export const siteSettings = defineType({
                   ? path
                   : linkType === "external"
                     ? url
-                    : linkTypeTitles[linkType as "home" | "blog"],
+                    : linkTypeTitles[linkType as "home" | "blog" | "notes"],
             }),
           },
         }),

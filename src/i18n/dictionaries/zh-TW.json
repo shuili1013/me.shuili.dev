@@ -28,6 +28,29 @@
     "modelZoomHint": "按住 Ctrl / ⌘ 再滾動即可縮放",
     "modelZoomIn": "放大",
     "modelZoomOut": "縮小",
-    "modelReset": "重設視角"
+    "modelReset": "重設視角",
+    "fileOpen": "開啟",
+    "fileDownload": "下載",
+    "pdfFallback": "這個瀏覽器無法直接預覽 PDF。",
+    "missingNote": "還沒有這篇筆記"
+  },
+  "notes": {
+    "title": "筆記",
+    "subtitle": "我的知識庫，用 [[連結]] 串在一起。",
+    "empty": "目前還沒有筆記。",
+    "search": "搜尋筆記…",
+    "noResults": "找不到符合的筆記。",
+    "all": "全部",
+    "graph": "關係圖",
+    "graphHint": "拖曳移動、滾輪縮放、點一下開啟筆記",
+    "backlinks": "反向連結",
+    "noBacklinks": "還沒有其他筆記連到這篇。",
+    "localGraph": "關聯",
+    "copyForAi": "引用給 AI",
+    "copied": "已複製！直接貼給你的 AI 工具",
+    "copyFailed": "複製失敗，請再試一次",
+    "updated": "更新於",
+    "back": "← 所有筆記",
+    "private": "私人"
   }
 }

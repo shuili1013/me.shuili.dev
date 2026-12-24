@@ -5,9 +5,20 @@ import { structureTool } from "sanity/structure";
 import { visionTool } from "@sanity/vision";
 import { zhHantLocale } from "@sanity/locale-zh-hant";
 import { markdownSchema } from "sanity-plugin-markdown";
-import { CogIcon, DocumentTextIcon, UserIcon } from "@sanity/icons";
+import {
+  AddIcon,
+  CogIcon,
+  DocumentTextIcon,
+  EarthGlobeIcon,
+  LockIcon,
+  UserIcon,
+  BookIcon,
+} from "@sanity/icons";
 import { schemaTypes } from "./src/sanity/schemas";
 import { projectId, dataset } from "./src/sanity/env";
+import { ToggleNotePrivacyAction } from "./src/sanity/components/ToggleNotePrivacyAction";
+
+const PRIVATE_NOTES = `(_id in path("private.**") || _id in path("drafts.private.**"))`;
 
 const singletons = ["siteSettings", "profile"];
 
@@ -49,6 +60,55 @@ export default defineConfig({
               ),
             S.divider(),
             S.documentTypeListItem("post").title("文章").icon(DocumentTextIcon),
+            S.listItem()
+              .title("筆記")
+              .id("notes")
+              .icon(BookIcon)
+              .child(
+                S.list()
+                  .title("筆記")
+                  .items([
+                    S.listItem()
+                      .title("公開筆記")
+                      .id("publicNotes")
+                      .icon(EarthGlobeIcon)
+                      .child(
+                        S.documentList()
+                          .title("公開筆記")
+                          .schemaType("note")
+                          .apiVersion("2025-01-01")
+                          .filter(`_type == "note" && !${PRIVATE_NOTES}`)
+                          .defaultOrdering([{ field: "_updatedAt", direction: "desc" }])
+                          .initialValueTemplates([S.initialValueTemplateItem("note")]),
+                      ),
+                    S.listItem()
+                      .title("私人筆記")
+                      .id("privateNotes")
+                      .icon(LockIcon)
+                      .child(() =>
+                        S.documentList()
+                          .title("私人筆記")
+                          .schemaType("note")
+                          .apiVersion("2025-01-01")
+                          .filter(`_type == "note" && ${PRIVATE_NOTES}`)
+                          .defaultOrdering([{ field: "_updatedAt", direction: "desc" }])
+                          .initialValueTemplates([])
+                          .menuItems([
+                            S.menuItem()
+                              .title("新增私人筆記")
+                              .icon(AddIcon)
+                              .showAsAction(true)
+                              .intent({
+                                type: "create",
+                                params: {
+                                  type: "note",
+                                  id: `private.${crypto.randomUUID()}`,
+                                },
+                              }),
+                          ]),
+                      ),
+                  ]),
+              ),
           ]),
     }),
     markdownSchema(),
@@ -62,11 +122,14 @@ export default defineConfig({
       templates.filter(({ schemaType }) => !singletons.includes(schemaType)),
   },
   document: {
-    actions: (input, context) =>
-      singletons.includes(context.schemaType)
-        ? input.filter(({ action }) =>
-            ["publish", "discardChanges", "restore"].includes(action ?? ""),
-          )
-        : input,
+    actions: (input, context) => {
+      if (singletons.includes(context.schemaType)) {
+        return input.filter(({ action }) =>
+          ["publish", "discardChanges", "restore"].includes(action ?? ""),
+        );
+      }
+      if (context.schemaType === "note") return [...input, ToggleNotePrivacyAction];
+      return input;
+    },
   },
 });

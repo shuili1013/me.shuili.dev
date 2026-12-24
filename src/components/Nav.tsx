@@ -13,6 +13,8 @@ function hrefFor(item: NavItem, base: string): string {
       return base;
     case "blog":
       return `${base}/blog`;
+    case "notes":
+      return `${base}/notes`;
     case "path":
       return base + (item.path ?? "").replace(/^\/?/, "/").replace(/\/+$/, "");
     case "external":

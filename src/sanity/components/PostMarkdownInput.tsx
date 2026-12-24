@@ -14,7 +14,15 @@ interface Editor {
   updateStatusBar(item: string, text: string): void;
 }
 
-const STATUS_IDLE = "拖曳或貼上圖片、.glb 模型即可上傳";
+interface CodeMirrorLike {
+  coordsChar(
+    pos: { left: number; top: number },
+    mode: "window",
+  ): { line: number; ch: number };
+  setCursor(pos: { line: number; ch: number }): void;
+}
+
+const STATUS_IDLE = "拖曳或貼上圖片、.glb 模型、PDF 等檔案即可上傳";
 
 /** Insert `md` as its own paragraph at the cursor. */
 function insertBlock(editor: Editor, md: string) {
@@ -28,9 +36,12 @@ function insertBlock(editor: Editor, md: string) {
 }
 
 // HackMD-style editor: type Markdown, drag or paste files straight in.
-// Images upload as Sanity image assets; .glb / .gltf upload as file assets.
-// Both are inserted as `![](url)` on their own line — the site renders model
-// URLs as a 3D viewer, and the alt text (inside the brackets) as its caption.
+// - images → Sanity image asset, inserted as `![](url)`
+// - .glb / .gltf → file asset, `![](url)`; the site renders a 3D viewer and
+//   uses the alt text (inside the brackets) as its caption
+// - anything else (PDF, zip, …) → file asset, `[file name](url)`; a PDF alone
+//   on its line is embedded as a viewer, other files become a download card
+// Each upload goes on its own line at the cursor.
 export function PostMarkdownInput(props: MarkdownInputProps) {
   const client = useClient({ apiVersion: "2025-01-01" });
 
@@ -42,16 +53,15 @@ export function PostMarkdownInput(props: MarkdownInputProps) {
       _onSuccess: (url: string) => void,
       onError: (message: string) => void,
     ) {
-      const kind = isModelUrl(file.name) ? "file" : "image";
-      if (kind === "image" && !file.type.startsWith("image/")) {
-        onError(`不支援這種檔案：${file.name}（可上傳圖片或 .glb / .gltf）`);
-        return;
-      }
+      const isImage =
+        file.type.startsWith("image/") && !isModelUrl(file.name);
+      const embed = isImage || isModelUrl(file.name);
       client.assets
-        .upload(kind, file, { filename: file.name })
+        .upload(isImage ? "image" : "file", file, { filename: file.name })
         // Arrow functions keep `this` (the editor).
         .then((doc) => {
-          insertBlock(this, `![](${doc.url})`);
+          const name = file.name.replace(/[[\]]/g, "");
+          insertBlock(this, embed ? `![](${doc.url})` : `[${name}](${doc.url})`);
           this.updateStatusBar("upload-image", `已上傳 ${file.name}`);
           setTimeout(
             () => this.updateStatusBar("upload-image", STATUS_IDLE),
@@ -65,12 +75,21 @@ export function PostMarkdownInput(props: MarkdownInputProps) {
     }
 
     return {
+      // Our drop handler runs right after EasyMDE's (which starts the upload),
+      // so moving the cursor here makes the upload land where it was dropped.
+      events: {
+        drop: (cm: CodeMirrorLike, event: DragEvent) => {
+          cm.setCursor(
+            cm.coordsChar({ left: event.clientX, top: event.clientY }, "window"),
+          );
+        },
+      } as unknown as NonNullable<MarkdownInputProps["reactMdeProps"]>["events"],
       options: {
         imageUploadFunction: upload,
-        imageAccept: "image/*,.glb,.gltf",
+        imageAccept: "*/*",
         imageMaxSize: 200 * 1024 * 1024,
         minHeight: "480px",
-        placeholder: "用 Markdown 寫內文，圖片或 .glb 模型直接拖進來…",
+        placeholder: "用 Markdown 寫內文，圖片、.glb 模型、PDF 直接拖進來…",
         imageTexts: {
           sbInit: STATUS_IDLE,
           sbOnDragEnter: "放開以上傳",

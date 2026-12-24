@@ -41,7 +41,7 @@ export interface SocialLink {
   imageUrl?: string;
 }
 
-export type NavLinkType = "home" | "blog" | "path" | "external";
+export type NavLinkType = "home" | "blog" | "notes" | "path" | "external";
 
 export interface NavItem {
   label: L;

@@ -5,6 +5,7 @@ import { getAllSlugs, getPost } from "@/sanity/queries";
 import { isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { MarkdownBody } from "@/components/MarkdownBody";
+import { fileLabels } from "@/components/labels";
 import { ModelViewer } from "@/components/ModelViewer";
 import { PortableBody } from "@/components/PortableBody";
 import { Scramble } from "@/components/Scramble";
@@ -77,7 +78,11 @@ export default async function PostPage({
 
       {post.markdown ? (
         <div className="mt-6">
-          <MarkdownBody markdown={post.markdown} modelLabels={modelLabels} />
+          <MarkdownBody
+            markdown={post.markdown}
+            modelLabels={modelLabels}
+            fileLabels={fileLabels(dict)}
+          />
         </div>
       ) : (
         // Posts not yet converted to Markdown: cover, body and models in the
