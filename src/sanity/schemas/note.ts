@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
+import { slugify } from "../slugify";
 import { PostMarkdownInput } from "../components/PostMarkdownInput";
 
 /** Private notes live under `private.` ids — unreadable without a token. */
@@ -27,7 +28,7 @@ export const note = defineType({
       title: "網址代稱（Slug）",
       description: "例如 fdm-settings → /notes/fdm-settings",
       type: "slug",
-      options: { source: "title", maxLength: 96 },
+      options: { source: "title", maxLength: 96, slugify },
       validation: (r) =>
         r.required().custom((slug) =>
           slug?.current && RESERVED_SLUGS.includes(slug.current)

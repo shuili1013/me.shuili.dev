@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
+import { slugify } from "../slugify";
 import type { SanityDocument } from "sanity";
 
 export const post = defineType({
@@ -18,9 +19,12 @@ export const post = defineType({
       description: "中英文共用，例如 my-post → /en/blog/my-post、/zh-TW/blog/my-post",
       type: "slug",
       options: {
-        source: (doc: SanityDocument) =>
-          (doc.title as { en?: string })?.en ?? "",
+        source: (doc: SanityDocument) => {
+          const t = doc.title as { en?: string; zhTW?: string } | undefined;
+          return t?.en || t?.zhTW || "";
+        },
         maxLength: 96,
+        slugify,
       },
       validation: (r) => r.required(),
     }),
