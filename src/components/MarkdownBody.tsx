@@ -1,4 +1,5 @@
 import { FORWARD } from "./vt";
+import { ClipIcon, FileIcon } from "./icons";
 import Link from "next/link";
 import { MarkdownAsync, type Components } from "react-markdown";
 import rehypeShiki from "@shikijs/rehype";
@@ -90,7 +91,10 @@ function PdfEmbed({ src, name, labels }: { src: string; name: string; labels: Fi
   return (
     <figure className="my-6 overflow-hidden rounded-lg border border-border bg-card">
       <div className="flex items-center justify-between gap-4 border-b border-border px-3 py-2 text-sm">
-        <span className="truncate">📄 {name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <FileIcon className="h-3.5 w-3.5 text-accent" />
+          <span className="truncate">{name}</span>
+        </span>
         <a
           href={src}
           target="_blank"
@@ -146,7 +150,10 @@ function FileCard({ src, name, labels }: { src: string; name: string; labels: Fi
       href={`${src}${src.includes("?") ? "&" : "?"}dl=${encodeURIComponent(name)}`}
       className="my-4 flex items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3 text-sm transition-[border-color,translate,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/10"
     >
-      <span className="truncate">📎 {name}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <ClipIcon className="h-3.5 w-3.5 text-accent" />
+        <span className="truncate">{name}</span>
+      </span>
       <span className="shrink-0 text-muted">{labels.download} ↓</span>
     </a>
   );

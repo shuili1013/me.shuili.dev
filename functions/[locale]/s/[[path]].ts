@@ -3,13 +3,15 @@
 // for them goes through here first:
 //   - unknown key → 404
 //   - valid unlock cookie → the static page / its data files
-//   - otherwise → a small PIN form; POSTing the right 4 digits sets a session
-//     cookie (gone when the browser closes) and reloads the page
+//   - otherwise → the PIN page (four boxes). The page posts the PIN with
+//     fetch and gets JSON back; without JavaScript a plain form post works too.
+//     The right PIN sets a session cookie (gone when the browser closes).
 // Wrong guesses are rate-limited per visitor and per link with the KV
 // namespace bound as SHARE_LIMIT (Pages → Settings → Bindings). Without that
 // binding nothing can be unlocked, so a missing setup fails closed.
 // PIN hashes come from functions/_shares.json, written at build time by
-// scripts/share-manifest.mjs.
+// scripts/share-manifest.mjs. Hashes and the cookie secret are stable across
+// builds, so a rebuild doesn't log people out; changing the PIN does.
 
 import manifest from "../../_shares.json";
 
@@ -36,10 +38,10 @@ interface Manifest {
 
 const { secret, shares } = manifest as Manifest;
 
-const MAX_PER_VISITOR = 5; // wrong PINs per visitor per link…
-const VISITOR_WINDOW = 15 * 60; // …in 15 minutes
-const MAX_PER_LINK = 30; // wrong PINs per link from everyone…
-const LINK_WINDOW = 60 * 60; // …in an hour
+const MAX_PER_VISITOR = 5; // wrong PINs per visitor per link, then…
+const VISITOR_LOCK = 15 * 60; // …locked for 15 minutes
+const MAX_PER_LINK = 30; // wrong PINs per link from everyone, then…
+const LINK_LOCK = 60 * 60; // …locked for an hour
 
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) =>
@@ -85,66 +87,233 @@ const PRIVATE_HEADERS = {
 const TEXT = {
   "zh-TW": {
     title: "需要密碼",
-    prompt: "這篇筆記需要密碼才能查看，請輸入分享者給你的 4 位數密碼。",
+    prompt: "這篇筆記受密碼保護，請輸入分享者給你的 4 位數密碼。",
+    digit: (n: number) => `第 ${n} 位`,
     submit: "開啟",
-    wrong: (left: number) => `密碼不正確，還可以再試 ${left} 次。`,
-    locked: "嘗試次數太多，請 15 分鐘後再試。",
-    notReady: "分享功能尚未設定完成，請聯絡分享者。",
+    checking: "確認中…",
+    correct: "密碼正確",
+    wrong: (left: number) => `密碼不正確，還可以再試 ${left} 次`,
+    locked: "嘗試次數太多，請稍後再試",
+    lockedFor: "後可以再試",
+    notReady: "分享功能尚未設定完成，請聯絡分享者",
     notFound: "找不到這個分享連結，可能已經關閉或重新產生了。",
+    network: "連線失敗，請再試一次",
+    home: "回到首頁",
   },
   en: {
     title: "Password required",
     prompt: "This note is protected. Enter the 4-digit PIN you were given.",
+    digit: (n: number) => `Digit ${n}`,
     submit: "Open",
-    wrong: (left: number) => `Wrong PIN. ${left} attempt${left === 1 ? "" : "s"} left.`,
-    locked: "Too many attempts. Try again in 15 minutes.",
-    notReady: "Sharing isn't set up yet. Please contact the person who shared this.",
+    checking: "Checking…",
+    correct: "Correct",
+    wrong: (left: number) => `Wrong PIN, ${left} attempt${left === 1 ? "" : "s"} left`,
+    locked: "Too many attempts. Please try again later",
+    lockedFor: "until you can try again",
+    notReady: "Sharing isn't set up yet. Please contact the person who shared this",
     notFound: "This share link doesn't exist. It may have been turned off or replaced.",
+    network: "Connection failed, please try again",
+    home: "Home",
   },
 };
+type Locale = keyof typeof TEXT;
 
-function page(locale: keyof typeof TEXT, body: string, status: number) {
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Pixel-art padlock (12×12 grid), drawn in currentColor. */
+const LOCK_ICON = `<svg class="icon" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M4 1h4v1H4zM3 2h1v3H3zM8 2h1v3H8zM2 5h8v6H2zM5 7h2v2H5z"/><path fill="var(--bg)" d="M5 7h2v2H5z"/></svg>`;
+
+const STYLE = `
+@font-face{font-family:Cubic;src:url(/fonts/Cubic_11.woff2) format("woff2");font-display:swap}
+:root{--bg:#0b0b0b;--fg:#e6e6e6;--muted:#808080;--border:#2a2a2a;--card:#121212;--accent:#fbe1a4;--ok:#3fb950;--bad:#f85149;color-scheme:dark}
+:root.light{--bg:#f6f6f4;--fg:#1a1a1a;--muted:#6b6b6b;--border:#dcdcd8;--card:#fff;--accent:#8a6100;--ok:#1a7f37;--bad:#cf222e;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:14px/1.6 Cubic,ui-monospace,monospace;-webkit-font-smoothing:none}
+main{width:min(380px,calc(100vw - 48px));text-align:center;animation:in .35s cubic-bezier(.22,1,.36,1)}
+body.leave main{animation:out .25s ease-in forwards}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@keyframes out{to{opacity:0;transform:translateY(-6px)}}
+.brand{position:fixed;top:20px;left:24px;color:var(--fg);text-decoration:none;font-weight:700}
+.brand:hover{color:var(--accent)}
+.icon{width:36px;height:36px;color:var(--accent);margin-bottom:12px}
+h1{font-size:22px;margin:0 0 6px}
+p{margin:0;color:var(--muted)}
+form{margin:28px 0 0}
+.boxes{display:flex;justify-content:center;gap:12px}
+.box{width:56px;height:68px;padding:0;text-align:center;font:inherit;font-size:28px;line-height:1;color:var(--fg);background:var(--card);border:2px solid var(--border);outline:none;caret-color:transparent;transition:border-color .15s,background-color .2s,color .2s,transform .15s}
+.box:focus{border-color:var(--accent)}
+.box.filled{border-color:var(--fg)}
+.box:disabled{opacity:.45}
+.boxes.busy .box{border-color:var(--muted)}
+.boxes.ok .box{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card));color:var(--ok);transform:scale(1.04)}
+.boxes.ok .box:nth-child(2){transition-delay:.04s}.boxes.ok .box:nth-child(3){transition-delay:.08s}.boxes.ok .box:nth-child(4){transition-delay:.12s}
+.boxes.bad .box{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card));color:var(--bad)}
+.boxes.shake{animation:shake .42s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{0%,100%{transform:none}15%{transform:translateX(-9px)}35%{transform:translateX(8px)}55%{transform:translateX(-7px)}75%{transform:translateX(5px)}}
+.msg{min-height:1.6em;margin-top:16px;color:var(--muted)}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.plain{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.plain input{width:120px;padding:8px;font:inherit;font-size:20px;letter-spacing:.4em;text-align:center;background:var(--card);color:var(--fg);border:2px solid var(--border)}
+.plain button{padding:0 16px;font:inherit;background:transparent;color:var(--fg);border:2px solid var(--border);cursor:pointer}
+.js .plain{display:none}
+.nojs .boxes{display:none}
+@media (prefers-reduced-motion:reduce){main,body.leave main,.boxes.shake{animation:none}.box{transition:none}}
+`;
+
+// Client behaviour: one digit per box, auto-advance, backspace / arrows /
+// paste, submit when all four are filled.
+const SCRIPT = (t: (typeof TEXT)[Locale]) => `
+(function(){
+  var T=${JSON.stringify({
+    lockedFor: t.lockedFor,
+    checking: t.checking,
+    correct: t.correct,
+    notReady: t.notReady,
+    locked: t.locked,
+    network: t.network,
+    wrongA: t.wrong(0).split("0")[0],
+    wrongB: t.wrong(0).split("0").slice(1).join("0"),
+  }).replace(/</g, "\\u003c")};
+  var d=document.documentElement;d.classList.replace('nojs','js');
+  var boxes=[].slice.call(document.querySelectorAll('.box'));
+  var wrap=document.querySelector('.boxes'),msg=document.querySelector('.msg');
+  var busy=false,timer=null;
+  function say(text,cls){msg.textContent=text||'';msg.className='msg'+(cls?' '+cls:'');}
+  function value(){return boxes.map(function(b){return b.value}).join('');}
+  function mark(){boxes.forEach(function(b){b.classList.toggle('filled',!!b.value)});}
+  function reset(focus){boxes.forEach(function(b){b.value='';b.disabled=false});wrap.className='boxes';mark();if(focus)boxes[0].focus();}
+  function lock(sec){
+    boxes.forEach(function(b){b.disabled=true});clearInterval(timer);
+    var end=Date.now()+sec*1000;
+    (function tick(){var s=Math.max(0,Math.ceil((end-Date.now())/1000));
+      if(!s){clearInterval(timer);say('');reset(true);return;}
+      say(Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' '+T.lockedFor,'bad');})();
+    timer=setInterval(function(){var s=Math.ceil((end-Date.now())/1000);
+      if(s<=0){clearInterval(timer);say('');reset(true);}
+      else say(Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' '+T.lockedFor,'bad');},1000);
+  }
+  function fail(text,sec){
+    wrap.className='boxes bad shake';say(text,'bad');
+    setTimeout(function(){ if(sec){wrap.classList.remove('shake');lock(sec);} else reset(true); },650);
+  }
+  function submit(){
+    if(busy)return;busy=true;wrap.className='boxes busy';say(T.checking);
+    boxes.forEach(function(b){b.blur()});
+    fetch(location.pathname,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:'pin='+value(),credentials:'same-origin'})
+      .then(function(r){return r.json()})
+      .then(function(j){busy=false;
+        if(j.ok){wrap.className='boxes ok';say(T.correct,'ok');
+          setTimeout(function(){document.body.classList.add('leave');setTimeout(function(){location.reload()},230)},520);}
+        else if(j.error==='notReady'){fail(T.notReady);}
+        else if(j.lockedFor){fail(T.locked,j.lockedFor);}
+        else{fail(T.wrongA+j.left+T.wrongB);}
+      })
+      .catch(function(){busy=false;wrap.className='boxes';say(T.network,'bad');});
+  }
+  boxes.forEach(function(b,i){
+    b.addEventListener('input',function(){
+      var v=b.value.replace(/\\D/g,'');
+      if(v.length>1){fill(v,i);return;}
+      b.value=v;mark();if(wrap.classList.contains('bad'))return;
+      if(v&&i<3)boxes[i+1].focus();
+      if(value().length===4)submit();
+    });
+    b.addEventListener('keydown',function(e){
+      if(e.key==='Backspace'&&!b.value&&i>0){boxes[i-1].value='';boxes[i-1].focus();mark();e.preventDefault();}
+      else if(e.key==='ArrowLeft'&&i>0){boxes[i-1].focus();e.preventDefault();}
+      else if(e.key==='ArrowRight'&&i<3){boxes[i+1].focus();e.preventDefault();}
+    });
+    b.addEventListener('focus',function(){b.select()});
+    b.addEventListener('paste',function(e){var v=(e.clipboardData||window.clipboardData).getData('text').replace(/\\D/g,'');if(v){e.preventDefault();fill(v,i);}});
+  });
+  function fill(v,from){
+    for(var k=0;k<v.length&&from+k<4;k++)boxes[from+k].value=v[k];
+    mark();var next=Math.min(3,from+v.length);boxes[next].focus();
+    if(value().length===4)submit();
+  }
+  var lockedFor=Number(wrap.dataset.locked||0);
+  if(lockedFor)lock(lockedFor);else boxes[0].focus();
+})();`;
+
+function page(locale: Locale, opts: { main: string; status: number; script?: boolean }) {
   const t = TEXT[locale];
   return new Response(
-    `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
+    `<!doctype html><html lang="${locale}" class="nojs"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>${t.title}</title>
-<style>
-:root{--bg:#f6f6f4;--fg:#1a1a1a;--muted:#6b6b6b;--border:#dcdcd8;--card:#fff;--accent:#8a6100}
-@media (prefers-color-scheme:dark){:root{--bg:#0b0b0b;--fg:#e6e6e6;--muted:#808080;--border:#242424;--card:#121212;--accent:#fbe1a4}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);
-font:14px/1.6 ui-monospace,"Noto Sans TC","PingFang TC","Microsoft JhengHei",monospace;-webkit-font-smoothing:antialiased}
-main{width:min(360px,calc(100vw - 48px));animation:in .3s cubic-bezier(.22,1,.36,1)}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
-h1{font-size:20px;margin:0 0 8px}p{margin:0 0 20px;color:var(--muted)}
-form{display:flex;gap:8px}
-input{flex:1;min-width:0;padding:10px 12px;font:inherit;font-size:20px;letter-spacing:.5em;text-align:center;background:var(--card);color:var(--fg);border:1px solid var(--border);outline:none}
-input:focus{border-color:var(--accent)}
-button{padding:0 16px;font:inherit;background:transparent;color:var(--fg);border:1px solid var(--border);cursor:pointer}
-button:hover{border-color:var(--accent);color:var(--accent)}
-.err{margin:12px 0 0;color:#e5484d}
-@media (prefers-reduced-motion:reduce){main{animation:none}}
-</style></head><body><main>${body}</main></body></html>`,
-    { status, headers: { "Content-Type": "text/html; charset=utf-8", ...PRIVATE_HEADERS } },
+<meta name="robots" content="noindex,nofollow"><title>${esc(t.title)}</title>
+<link rel="preload" href="/fonts/Cubic_11.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')}catch(e){}</script>
+<style>${STYLE}</style></head><body>
+<a class="brand" href="/${locale}/">shuili</a>
+<main>${opts.main}</main>
+${opts.script ? `<script>${SCRIPT(t)}</script>` : ""}
+</body></html>`,
+    {
+      status: opts.status,
+      headers: { "Content-Type": "text/html; charset=utf-8", ...PRIVATE_HEADERS },
+    },
   );
 }
 
-function form(locale: keyof typeof TEXT, error = "", allowInput = true) {
+function pinPage(locale: Locale, status: number, message = "", lockedFor = 0) {
   const t = TEXT[locale];
-  return `<h1>🔒 ${t.title}</h1><p>${t.prompt}</p>${
-    allowInput
-      ? `<form method="post"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" autofocus required aria-label="PIN"><button>${t.submit}</button></form>`
-      : ""
-  }${error ? `<p class="err" role="alert">${error}</p>` : ""}`;
+  const boxes = [1, 2, 3, 4]
+    .map(
+      (n) =>
+        `<input class="box" inputmode="numeric" pattern="[0-9]*" maxlength="1" ${
+          n === 1 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'
+        } aria-label="${esc(t.digit(n))}">`,
+    )
+    .join("");
+  return page(locale, {
+    status,
+    script: true,
+    main: `${LOCK_ICON}<h1>${esc(t.title)}</h1><p>${esc(t.prompt)}</p>
+<form method="post" onsubmit="return false">
+  <div class="boxes" data-locked="${lockedFor}">${boxes}</div>
+</form>
+<form method="post" class="plain"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required aria-label="PIN"><button>${esc(t.submit)}</button></form>
+<p class="msg${message ? " bad" : ""}" role="status" aria-live="polite">${esc(message)}</p>`,
+  });
 }
+
+interface Attempts {
+  n: number;
+  /** Epoch ms until which this visitor / link is locked. */
+  until?: number;
+}
+
+const readAttempts = async (kv: KV, key: string): Promise<Attempts> => {
+  try {
+    return JSON.parse((await kv.get(key)) ?? "") as Attempts;
+  } catch {
+    return { n: 0 };
+  }
+};
 
 export async function onRequest({ request, env, next }: Context): Promise<Response> {
   const url = new URL(request.url);
   const [, rawLocale, , key = ""] = url.pathname.split("/");
-  const locale: keyof typeof TEXT = rawLocale === "en" ? "en" : "zh-TW";
+  const locale: Locale = rawLocale === "en" ? "en" : "zh-TW";
   const t = TEXT[locale];
+  const wantsJson = (request.headers.get("Accept") ?? "").includes("application/json");
+  const json = (body: object, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json", ...PRIVATE_HEADERS },
+    });
+
   const share = Object.prototype.hasOwnProperty.call(shares, key) ? shares[key] : undefined;
-  if (!share) return page(locale, `<h1>${t.title}</h1><p>${t.notFound}</p>`, 404);
+  if (!share) {
+    if (wantsJson) return json({ ok: false, error: "notFound" }, 404);
+    return page(locale, {
+      status: 404,
+      main: `${LOCK_ICON}<h1>${esc(t.title)}</h1><p>${esc(t.notFound)}</p>
+<p style="margin-top:20px"><a href="/${locale}/" style="color:var(--accent)">${esc(t.home)}</a></p>`,
+    });
+  }
 
   const cookieName = `share_${key}`;
   const token = await hmac(`${key}:${share.hash}`);
@@ -156,43 +325,66 @@ export async function onRequest({ request, env, next }: Context): Promise<Respon
     return out;
   }
 
-  if (request.method !== "POST") return page(locale, form(locale), 401);
-
   const kv = env.SHARE_LIMIT;
-  if (!kv) return page(locale, form(locale, t.notReady, false), 503);
-
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
   const visitorKey = `v:${key}:${await sha256(ip)}`;
   const linkKey = `l:${key}`;
-  const [visitorFails, linkFails] = await Promise.all([
-    kv.get(visitorKey).then(Number),
-    kv.get(linkKey).then(Number),
-  ]);
-  if (visitorFails >= MAX_PER_VISITOR || linkFails >= MAX_PER_LINK) {
-    return page(locale, form(locale, t.locked, false), 429);
+  const now = Date.now();
+  const lockLeft = (a: Attempts) => (a.until && a.until > now ? Math.ceil((a.until - now) / 1000) : 0);
+
+  if (request.method !== "POST") {
+    if (!kv) return pinPage(locale, 401);
+    const [v, l] = await Promise.all([readAttempts(kv, visitorKey), readAttempts(kv, linkKey)]);
+    const left = Math.max(lockLeft(v), lockLeft(l));
+    return pinPage(locale, 401, left ? t.locked : "", left);
   }
 
-  const pin = String((await request.formData()).get("pin") ?? "");
+  if (!kv) {
+    return wantsJson ? json({ ok: false, error: "notReady" }, 503) : pinPage(locale, 503, t.notReady);
+  }
+
+  const [visitor, link] = await Promise.all([readAttempts(kv, visitorKey), readAttempts(kv, linkKey)]);
+  const lockedFor = Math.max(lockLeft(visitor), lockLeft(link));
+  if (lockedFor) {
+    return wantsJson
+      ? json({ ok: false, lockedFor }, 429)
+      : pinPage(locale, 429, t.locked, lockedFor);
+  }
+
+  const form = await request.formData();
+  const pin = String(form.get("pin") ?? "");
   const ok = /^\d{4}$/.test(pin) && same(await sha256(`${share.salt}:${pin}`), share.hash);
+
   if (ok) {
     await kv.delete(visitorKey);
+    // No Expires / Max-Age: a session cookie, gone when the browser closes.
+    const setCookie = `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+    if (wantsJson) {
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", "Set-Cookie": setCookie, ...PRIVATE_HEADERS },
+      });
+    }
     return new Response(null, {
       status: 303,
-      headers: {
-        Location: url.pathname,
-        // No Expires / Max-Age: a session cookie, gone when the browser closes.
-        "Set-Cookie": `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax`,
-        ...PRIVATE_HEADERS,
-      },
+      headers: { Location: url.pathname, "Set-Cookie": setCookie, ...PRIVATE_HEADERS },
     });
   }
 
+  // Wrong: count it, lock when over the limit.
+  const v: Attempts = { n: visitor.n + 1 };
+  if (v.n >= MAX_PER_VISITOR) v.until = now + VISITOR_LOCK * 1000;
+  const l: Attempts = { n: link.n + 1 };
+  if (l.n >= MAX_PER_LINK) l.until = now + LINK_LOCK * 1000;
   await Promise.all([
-    kv.put(visitorKey, String(visitorFails + 1), { expirationTtl: VISITOR_WINDOW }),
-    kv.put(linkKey, String(linkFails + 1), { expirationTtl: LINK_WINDOW }),
+    kv.put(visitorKey, JSON.stringify(v), { expirationTtl: VISITOR_LOCK }),
+    kv.put(linkKey, JSON.stringify(l), { expirationTtl: LINK_LOCK }),
   ]);
-  const left = MAX_PER_VISITOR - visitorFails - 1;
-  return left > 0
-    ? page(locale, form(locale, t.wrong(left)), 401)
-    : page(locale, form(locale, t.locked, false), 429);
+  const nowLocked = Math.max(lockLeft(v), lockLeft(l));
+  const left = MAX_PER_VISITOR - v.n;
+  if (wantsJson) {
+    return json(nowLocked ? { ok: false, lockedFor: nowLocked } : { ok: false, left }, nowLocked ? 429 : 401);
+  }
+  return nowLocked
+    ? pinPage(locale, 429, t.locked, nowLocked)
+    : pinPage(locale, 401, t.wrong(left));
 }

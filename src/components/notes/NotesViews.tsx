@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LockIcon } from "@/components/icons";
 import { ViewTransition } from "react";
 import { BACK, FORWARD, vtName } from "@/components/vt";
 import { notFound } from "next/navigation";
@@ -208,7 +209,12 @@ async function NoteArticle({
             />
           </ViewTransition>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-            {note.isPrivate && <span>🔒 {dict.notes.private}</span>}
+            {note.isPrivate && (
+              <span className="inline-flex items-center gap-1.5">
+                <LockIcon className="h-3 w-3" />
+                {dict.notes.private}
+              </span>
+            )}
             <time dateTime={note.updatedAt}>
               {dict.notes.updated} {note.updatedAt.slice(0, 10)}
             </time>

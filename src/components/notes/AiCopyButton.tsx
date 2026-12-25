@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { SwapLabel } from "@/components/CopyButton";
+import { CheckIcon, SwapLabel } from "@/components/CopyButton";
+import { SparkleIcon } from "@/components/icons";
 
 /** Copies the prepared "cite for AI" prompt (built at build time) to the clipboard. */
 export function AiCopyButton({
@@ -45,9 +46,7 @@ export function AiCopyButton({
       title={`${Math.round(prompt.length / 1000)}k chars`}
       className={`inline-flex items-center gap-2 transition-colors ${className}`}
     >
-      <span aria-hidden className={state === "copied" ? "pop text-accent" : ""}>
-        {state === "copied" ? "✓" : "✦"}
-      </span>
+      {state === "copied" ? <CheckIcon /> : <SparkleIcon />}
       <SwapLabel
         labels={[labels.copy, labels.copied, labels.failed]}
         index={state === "copied" ? 1 : state === "failed" ? 2 : 0}

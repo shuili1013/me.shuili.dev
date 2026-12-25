@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
+import { DocumentTextIcon, LinkIcon, LockIcon } from "@sanity/icons";
 import { slugify } from "../slugify";
 import { PostMarkdownInput } from "../components/PostMarkdownInput";
 import { ShareLinkInput } from "../components/ShareLinkInput";
@@ -123,7 +124,9 @@ export const note = defineType({
   preview: {
     select: { title: "title", id: "_id", tags: "tags", shared: "shareEnabled" },
     prepare: ({ title, id, tags, shared }) => ({
-      title: `${isPrivateId(id) ? (shared ? "🔗 " : "🔒 ") : ""}${title || "（未命名）"}`,
+      title: title || "（未命名）",
+      // Icon instead of emoji: lock = private, link = private + shared.
+      media: isPrivateId(id) ? (shared ? LinkIcon : LockIcon) : DocumentTextIcon,
       subtitle: (tags as string[] | undefined)?.map((t) => `#${t}`).join(" "),
     }),
   },

@@ -5,10 +5,12 @@
 //
 // PINs are stored only as salted SHA-256 hashes, and the file is bundled into
 // the Function (never served as a static file). `secret` signs the unlock
-// cookie; it's new on every build, so a rebuild simply asks for the PIN again.
+// cookie. Both are derived from SHARE_SECRET (or, if unset, the read token),
+// so they stay the same across builds: a rebuild doesn't log anyone out, while
+// changing a PIN or the link does.
 // Without SANITY_READ_TOKEN there are no shares and the file is still written,
 // so the Function always compiles.
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@sanity/client";
 
@@ -23,6 +25,13 @@ const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID ?? process.env.SANIT
 const dataset =
   process.env.NEXT_PUBLIC_SANITY_DATASET ?? process.env.SANITY_STUDIO_DATASET ?? "production";
 const token = process.env.SANITY_READ_TOKEN;
+
+// Stable secret: SHARE_SECRET if set, else derived from the (secret) token.
+const secret = process.env.SHARE_SECRET
+  ? createHash("sha256").update(`share-secret:${process.env.SHARE_SECRET}`).digest("hex")
+  : token
+    ? createHash("sha256").update(`share-secret:${projectId}:${token}`).digest("hex")
+    : randomBytes(32).toString("hex");
 
 const shares = {};
 const log = (msg) => console.log(`[share-manifest] ${msg}`);
@@ -56,7 +65,7 @@ else {
         log(`skip ${_id}: PIN is not 4 digits`);
         continue;
       }
-      const salt = randomBytes(16).toString("hex");
+      const salt = createHmac("sha256", secret).update(`salt:${shareKey}`).digest("hex").slice(0, 32);
       const hash = createHash("sha256").update(`${salt}:${sharePin}`).digest("hex");
       shares[shareKey] = { salt, hash };
     }
@@ -68,6 +77,6 @@ else {
 mkdirSync("functions", { recursive: true });
 writeFileSync(
   "functions/_shares.json",
-  JSON.stringify({ secret: randomBytes(32).toString("hex"), shares }),
+  JSON.stringify({ secret, shares }),
 );
 log(`${Object.keys(shares).length} shared note(s): ${Object.keys(shares).join(", ") || "-"}`);

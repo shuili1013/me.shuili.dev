@@ -1,5 +1,6 @@
 "use client";
 
+import { LockIcon } from "@/components/icons";
 import { FORWARD, vtName } from "@/components/vt";
 import { ViewTransition } from "react";
 import Link from "next/link";
@@ -119,8 +120,8 @@ export function NotesList({
                   <ViewTransition name={vtName("note", n.path)} share="morph">
                   <span className="font-semibold transition-colors group-hover:text-accent">
                     {n.isPrivate && (
-                      <span className="mr-2 text-xs text-muted" title={labels.private}>
-                        🔒
+                      <span className="mr-2 inline-flex align-[-1px] text-muted" title={labels.private}>
+                        <LockIcon className="h-3 w-3" />
                       </span>
                     )}
                     {n.title}
