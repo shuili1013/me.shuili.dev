@@ -107,20 +107,25 @@ const fetchAllNotes = cache(async (): Promise<Note[]> => {
   let privateNotes: RawNote[] = [];
   // Private notes are needed for /notes/private and for shared links.
   if (hasReadToken) {
-    const tokenClient = createClient({
-      projectId,
-      dataset,
-      apiVersion,
-      useCdn: false,
-      token: process.env.SANITY_READ_TOKEN,
-      // A token can read drafts too; only published content goes on the site.
-      perspective: "published",
-    });
-    privateNotes = await tokenClient.fetch<RawNote[]>(
-      `*[_type == "note" && _id in path("private.**") && defined(slug.current)]{
-        _id, title, "slug": slug.current, aliases, tags, summary, content, _updatedAt, ${SHARE_KEY}
-      } | order(_updatedAt desc)`,
-    );
+    try {
+      const tokenClient = createClient({
+        projectId,
+        dataset,
+        apiVersion,
+        useCdn: false,
+        token: process.env.SANITY_READ_TOKEN,
+        // A token can read drafts too; only published content goes on the site.
+        perspective: "published",
+      });
+      privateNotes = await tokenClient.fetch<RawNote[]>(
+        `*[_type == "note" && _id in path("private.**") && defined(slug.current)]{
+          _id, title, "slug": slug.current, aliases, tags, summary, content, _updatedAt, ${SHARE_KEY}
+        } | order(_updatedAt desc)`,
+      );
+    } catch (e) {
+      // A bad/expired token shouldn't take the public site down with it.
+      console.warn(`[notes] could not read private notes: ${(e as Error).message}`);
+    }
   }
   return [...publicNotes, ...privateNotes]
     .filter((n) => !n._id.startsWith("drafts."))

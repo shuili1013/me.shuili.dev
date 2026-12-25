@@ -20,11 +20,15 @@ try {
 } catch {}
 
 const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID ?? process.env.SANITY_STUDIO_PROJECT_ID;
-const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET ?? "production";
+const dataset =
+  process.env.NEXT_PUBLIC_SANITY_DATASET ?? process.env.SANITY_STUDIO_DATASET ?? "production";
 const token = process.env.SANITY_READ_TOKEN;
 
 const shares = {};
-if (projectId && token) {
+const log = (msg) => console.log(`[share-manifest] ${msg}`);
+if (!projectId) log("no Sanity project id — skipping");
+else if (!token) log("SANITY_READ_TOKEN is not set — no shared notes");
+else {
   const client = createClient({
     projectId,
     dataset,
@@ -33,14 +37,31 @@ if (projectId && token) {
     useCdn: false,
     perspective: "published",
   });
-  const rows = await client.fetch(
-    `*[_type == "note" && _id in path("private.**") && shareEnabled == true && defined(shareKey)]{ shareKey, sharePin }`,
-  );
-  for (const { shareKey, sharePin } of rows) {
-    if (!/^[a-z0-9]{6,32}$/.test(shareKey ?? "") || !/^\d{4}$/.test(sharePin ?? "")) continue;
-    const salt = randomBytes(16).toString("hex");
-    const hash = createHash("sha256").update(`${salt}:${sharePin}`).digest("hex");
-    shares[shareKey] = { salt, hash };
+  try {
+    // Diagnostics: what can this token see?
+    const seen = await client.fetch(`{
+      "privateNotes": count(*[_type == "note" && _id in path("private.**")]),
+      "sharing": count(*[_type == "note" && _id in path("private.**") && shareEnabled == true]),
+    }`);
+    log(`token sees ${seen.privateNotes} private note(s), ${seen.sharing} with sharing on`);
+    const rows = await client.fetch(
+      `*[_type == "note" && _id in path("private.**") && shareEnabled == true && defined(shareKey)]{ _id, shareKey, sharePin }`,
+    );
+    for (const { _id, shareKey, sharePin } of rows) {
+      if (!/^[a-z0-9]{6,32}$/.test(shareKey ?? "")) {
+        log(`skip ${_id}: invalid share link key`);
+        continue;
+      }
+      if (!/^\d{4}$/.test(sharePin ?? "")) {
+        log(`skip ${_id}: PIN is not 4 digits`);
+        continue;
+      }
+      const salt = randomBytes(16).toString("hex");
+      const hash = createHash("sha256").update(`${salt}:${sharePin}`).digest("hex");
+      shares[shareKey] = { salt, hash };
+    }
+  } catch (e) {
+    log(`could not read from Sanity (${e.statusCode ?? ""} ${e.message}) — no shared notes`);
   }
 }
 
@@ -49,4 +70,4 @@ writeFileSync(
   "functions/_shares.json",
   JSON.stringify({ secret: randomBytes(32).toString("hex"), shares }),
 );
-console.log(`[share-manifest] ${Object.keys(shares).length} shared note(s)`);
+log(`${Object.keys(shares).length} shared note(s): ${Object.keys(shares).join(", ") || "-"}`);
