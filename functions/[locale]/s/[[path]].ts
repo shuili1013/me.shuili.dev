@@ -103,6 +103,7 @@ const TEXT = {
     locked: "嘗試次數太多，請稍後再試",
     lockedFor: "後可以再試",
     notReady: "分享功能尚未設定完成，請聯絡分享者",
+    notFoundTitle: "找不到連結",
     notFound: "找不到這個分享連結，可能已經關閉或重新產生了。",
     network: "連線失敗，請再試一次",
     home: "回到首頁",
@@ -118,6 +119,7 @@ const TEXT = {
     locked: "Too many attempts. Please try again later",
     lockedFor: "until you can try again",
     notReady: "Sharing isn't set up yet. Please contact the person who shared this",
+    notFoundTitle: "Link not found",
     notFound: "This share link doesn't exist. It may have been turned off or replaced.",
     network: "Connection failed, please try again",
     home: "Home",
@@ -162,6 +164,7 @@ form{margin:28px 0 0}
 .boxes.shake{animation:shake .42s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{0%,100%{transform:none}15%{transform:translateX(-9px)}35%{transform:translateX(8px)}55%{transform:translateX(-7px)}75%{transform:translateX(5px)}}
 .msg{min-height:1.6em;margin-top:16px;color:var(--muted)}
+.home{margin-top:24px}.home a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 50%,transparent)}.home a:hover{border-color:var(--accent)}
 .fade{transition:opacity .28s ease,transform .28s ease}
 body.unlocking .fade{opacity:0;transform:translateY(6px)}
 h1{display:inline-block;min-height:1.6em}
@@ -344,8 +347,8 @@ export async function onRequest({ request, env, next }: Context): Promise<Respon
     if (wantsJson) return json({ ok: false, error: "notFound" }, 404);
     return page(locale, {
       status: 404,
-      main: `${LOCK_ICON}<h1>${esc(t.title)}</h1><p>${esc(t.notFound)}</p>
-<p style="margin-top:20px"><a href="/${locale}/" style="color:var(--accent)">${esc(t.home)}</a></p>`,
+      main: `<div>${LOCK_ICON}</div><h1>${esc(t.notFoundTitle)}</h1><p>${esc(t.notFound)}</p>
+<p class="home"><a href="/${locale}/">${esc(t.home)}</a></p>`,
     });
   }
 
