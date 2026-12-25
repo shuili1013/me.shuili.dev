@@ -49,7 +49,13 @@ export function Scramble({
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const locale = (pathname ?? "").split("/")[1] ?? "";
-    if (reduce || !shouldScramble(locale)) {
+    // The share-link PIN page already scrambled into this title.
+    let skip = false;
+    try {
+      skip = sessionStorage.getItem("skip-scramble") === "1";
+      if (skip) sessionStorage.removeItem("skip-scramble");
+    } catch {}
+    if (reduce || skip || !shouldScramble(locale)) {
       setDisplay(text);
       return;
     }

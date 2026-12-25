@@ -33,10 +33,17 @@ interface Context {
 
 interface Manifest {
   secret: string;
-  shares: Record<string, { salt: string; hash: string }>;
+  /** Base64 woff2: Cubic 11 subset for this page (see share-manifest.mjs). */
+  font?: string;
+  shares: Record<string, { salt: string; hash: string; title?: string }>;
 }
 
-const { secret, shares } = manifest as Manifest;
+const { secret, font, shares } = manifest as Manifest;
+
+// Inlined subset: the pixel font is there from the first paint, no flash.
+const FONT_SRC = font
+  ? `url(data:font/woff2;base64,${font}) format("woff2")`
+  : `url(/fonts/Cubic_11.woff2) format("woff2")`;
 
 const MAX_PER_VISITOR = 5; // wrong PINs per visitor per link, then…
 const VISITOR_LOCK = 15 * 60; // …locked for 15 minutes
@@ -125,13 +132,15 @@ const esc = (s: string) =>
 const LOCK_ICON = `<svg class="icon" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M4 1h4v1H4zM3 2h1v3H3zM8 2h1v3H8zM2 5h8v6H2zM5 7h2v2H5z"/><path fill="var(--bg)" d="M5 7h2v2H5z"/></svg>`;
 
 const STYLE = `
-@font-face{font-family:Cubic;src:url(/fonts/Cubic_11.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cubic;src:${FONT_SRC};font-display:block}
+@view-transition{navigation:auto}
+h1{view-transition-name:share-title}
 :root{--bg:#0b0b0b;--fg:#e6e6e6;--muted:#808080;--border:#2a2a2a;--card:#121212;--accent:#fbe1a4;--ok:#3fb950;--bad:#f85149;color-scheme:dark}
 :root.light{--bg:#f6f6f4;--fg:#1a1a1a;--muted:#6b6b6b;--border:#dcdcd8;--card:#fff;--accent:#8a6100;--ok:#1a7f37;--bad:#cf222e;color-scheme:light}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:14px/1.6 Cubic,ui-monospace,monospace;-webkit-font-smoothing:none}
-main{width:min(380px,calc(100vw - 48px));text-align:center;animation:in .35s cubic-bezier(.22,1,.36,1)}
+main{width:min(420px,calc(100vw - 48px));text-align:center;animation:in .35s cubic-bezier(.22,1,.36,1)}
 body.leave main{animation:out .25s ease-in forwards}
 @keyframes in{from{opacity:0;transform:translateY(10px)}}
 @keyframes out{to{opacity:0;transform:translateY(-6px)}}
@@ -153,6 +162,9 @@ form{margin:28px 0 0}
 .boxes.shake{animation:shake .42s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{0%,100%{transform:none}15%{transform:translateX(-9px)}35%{transform:translateX(8px)}55%{transform:translateX(-7px)}75%{transform:translateX(5px)}}
 .msg{min-height:1.6em;margin-top:16px;color:var(--muted)}
+.fade{transition:opacity .28s ease,transform .28s ease}
+body.unlocking .fade{opacity:0;transform:translateY(6px)}
+h1{display:inline-block;min-height:1.6em}
 .msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
 .plain{display:flex;gap:8px;justify-content:center;margin-top:16px}
 .plain input{width:120px;padding:8px;font:inherit;font-size:20px;letter-spacing:.4em;text-align:center;background:var(--card);color:var(--fg);border:2px solid var(--border)}
@@ -180,7 +192,7 @@ const SCRIPT = (t: (typeof TEXT)[Locale]) => `
   var boxes=[].slice.call(document.querySelectorAll('.box'));
   var wrap=document.querySelector('.boxes'),msg=document.querySelector('.msg');
   var busy=false,timer=null;
-  function say(text,cls){msg.textContent=text||'';msg.className='msg'+(cls?' '+cls:'');}
+  function say(text,cls){msg.textContent=text||'';msg.className='msg fade'+(cls?' '+cls:'');}
   function value(){return boxes.map(function(b){return b.value}).join('');}
   function mark(){boxes.forEach(function(b){b.classList.toggle('filled',!!b.value)});}
   function reset(focus){boxes.forEach(function(b){b.value='';b.disabled=false});wrap.className='boxes';mark();if(focus)boxes[0].focus();}
@@ -198,14 +210,36 @@ const SCRIPT = (t: (typeof TEXT)[Locale]) => `
     wrap.className='boxes bad shake';say(text,'bad');
     setTimeout(function(){ if(sec){wrap.classList.remove('shake');lock(sec);} else reset(true); },650);
   }
+  // Right PIN: boxes go green, everything but the heading fades, the heading
+  // scrambles into the note's title, then the note loads and (cross-document
+  // view transition, h1 named share-title on both pages) the title glides to
+  // its place at the top of the note.
+  var CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!<>-_\\/[]{}=+*#';
+  function scramble(el,text,ms,done){
+    var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduce||!text){el.textContent=text||el.textContent;done();return;}
+    var start=null,len=text.length;
+    function tick(now){if(start===null)start=now;var p=Math.min(1,(now-start)/ms),r=Math.floor(p*len),out='';
+      for(var i=0;i<len;i++){var c=text[i];out+=(c===' '||i<r)?c:CH[Math.floor(Math.random()*CH.length)];}
+      el.textContent=out;if(p<1)requestAnimationFrame(tick);else{el.textContent=text;done();}}
+    requestAnimationFrame(tick);
+  }
+  function unlock(title){
+    setTimeout(function(){
+      document.body.classList.add('unlocking');
+      scramble(document.querySelector('h1'),title,750,function(){
+        try{sessionStorage.setItem('skip-scramble','1')}catch(e){}
+        setTimeout(function(){location.replace(location.pathname)},180);
+      });
+    },420);
+  }
   function submit(){
     if(busy)return;busy=true;wrap.className='boxes busy';say(T.checking);
     boxes.forEach(function(b){b.blur()});
     fetch(location.pathname,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:'pin='+value(),credentials:'same-origin'})
       .then(function(r){return r.json()})
       .then(function(j){busy=false;
-        if(j.ok){wrap.className='boxes ok';say(T.correct,'ok');
-          setTimeout(function(){document.body.classList.add('leave');setTimeout(function(){location.reload()},230)},520);}
+        if(j.ok){wrap.className='boxes ok';say(T.correct,'ok');unlock(j.title||'');}
         else if(j.error==='notReady'){fail(T.notReady);}
         else if(j.lockedFor){fail(T.locked,j.lockedFor);}
         else{fail(T.wrongA+j.left+T.wrongB);}
@@ -243,8 +277,8 @@ function page(locale: Locale, opts: { main: string; status: number; script?: boo
     `<!doctype html><html lang="${locale}" class="nojs"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${esc(t.title)}</title>
-<link rel="preload" href="/fonts/Cubic_11.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')}catch(e){}</script>
+${font ? "" : `<link rel="preload" href="/fonts/Cubic_11.woff2" as="font" type="font/woff2" crossorigin>
+`}<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')}catch(e){}</script>
 <style>${STYLE}</style></head><body>
 <a class="brand" href="/${locale}/">shuili</a>
 <main>${opts.main}</main>
@@ -270,12 +304,12 @@ function pinPage(locale: Locale, status: number, message = "", lockedFor = 0) {
   return page(locale, {
     status,
     script: true,
-    main: `${LOCK_ICON}<h1>${esc(t.title)}</h1><p>${esc(t.prompt)}</p>
-<form method="post" onsubmit="return false">
+    main: `<div class="fade">${LOCK_ICON}</div><h1>${esc(t.title)}</h1><p class="fade">${esc(t.prompt)}</p>
+<form method="post" onsubmit="return false" class="fade">
   <div class="boxes" data-locked="${lockedFor}">${boxes}</div>
 </form>
 <form method="post" class="plain"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required aria-label="PIN"><button>${esc(t.submit)}</button></form>
-<p class="msg${message ? " bad" : ""}" role="status" aria-live="polite">${esc(message)}</p>`,
+<p class="msg fade${message ? " bad" : ""}" role="status" aria-live="polite">${esc(message)}</p>`,
   });
 }
 
@@ -360,7 +394,7 @@ export async function onRequest({ request, env, next }: Context): Promise<Respon
     // No Expires / Max-Age: a session cookie, gone when the browser closes.
     const setCookie = `${cookieName}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax`;
     if (wantsJson) {
-      return new Response(JSON.stringify({ ok: true }), {
+      return new Response(JSON.stringify({ ok: true, title: share.title ?? "" }), {
         headers: { "Content-Type": "application/json", "Set-Cookie": setCookie, ...PRIVATE_HEADERS },
       });
     }

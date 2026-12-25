@@ -1,7 +1,13 @@
 // Runs after `next build`: writes functions/_shares.json, which the Pages
 // Function in functions/[locale]/s/ uses to check share-link PINs.
 //
-//   { secret, shares: { <shareKey>: { salt, hash } } }
+//   { secret, font, shares: { <shareKey>: { salt, hash, title } } }
+//
+// `font` is Cubic 11 cut down to just the characters the PIN page can show
+// (its UI text, the shared notes' titles, digits and the scramble glyphs),
+// base64 woff2 inlined into the page, so the pixel font is there from the
+// first paint. `title` is only sent after the right PIN (for the unlock
+// animation).
 //
 // PINs are stored only as salted SHA-256 hashes, and the file is bundled into
 // the Function (never served as a static file). `secret` signs the unlock
@@ -12,6 +18,7 @@
 // so the Function always compiles.
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import subsetFont from "subset-font";
 import { createClient } from "@sanity/client";
 
 try {
@@ -54,9 +61,9 @@ else {
     }`);
     log(`token sees ${seen.privateNotes} private note(s), ${seen.sharing} with sharing on`);
     const rows = await client.fetch(
-      `*[_type == "note" && _id in path("private.**") && shareEnabled == true && defined(shareKey)]{ _id, shareKey, sharePin }`,
+      `*[_type == "note" && _id in path("private.**") && shareEnabled == true && defined(shareKey)]{ _id, shareKey, sharePin, title }`,
     );
-    for (const { _id, shareKey, sharePin } of rows) {
+    for (const { _id, shareKey, sharePin, title } of rows) {
       if (!/^[a-z0-9]{6,32}$/.test(shareKey ?? "")) {
         log(`skip ${_id}: invalid share link key`);
         continue;
@@ -67,16 +74,32 @@ else {
       }
       const salt = createHmac("sha256", secret).update(`salt:${shareKey}`).digest("hex").slice(0, 32);
       const hash = createHash("sha256").update(`${salt}:${sharePin}`).digest("hex");
-      shares[shareKey] = { salt, hash };
+      shares[shareKey] = { salt, hash, title: (title ?? "").trim() };
     }
   } catch (e) {
     log(`could not read from Sanity (${e.statusCode ?? ""} ${e.message}) — no shared notes`);
   }
 }
 
+// Pixel-font subset for the PIN page: every character in the Function's
+// source (its UI strings), the titles, ASCII and the scramble glyphs.
+let font = "";
+try {
+  const source = readFileSync("functions/[locale]/s/[[path]].ts", "utf8");
+  let ascii = "";
+  for (let c = 32; c < 127; c++) ascii += String.fromCharCode(c);
+  const chars = new Set(
+    source + ascii + "…，。、（）｜：" + Object.values(shares).map((s) => s.title).join(""),
+  );
+  const woff2 = await subsetFont(readFileSync("src/fonts/Cubic_11.woff2"), [...chars].join(""), {
+    targetFormat: "woff2",
+  });
+  font = woff2.toString("base64");
+  log(`font subset ${(woff2.length / 1024).toFixed(1)} KB`);
+} catch (e) {
+  log(`font subset failed (${e.message}) — the page will load /fonts/Cubic_11.woff2`);
+}
+
 mkdirSync("functions", { recursive: true });
-writeFileSync(
-  "functions/_shares.json",
-  JSON.stringify({ secret, shares }),
-);
+writeFileSync("functions/_shares.json", JSON.stringify({ secret, font, shares }));
 log(`${Object.keys(shares).length} shared note(s): ${Object.keys(shares).join(", ") || "-"}`);

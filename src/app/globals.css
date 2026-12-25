@@ -315,3 +315,31 @@ button:not(:disabled):active {
     transform: none;
   }
 }
+
+/* ── Share link: PIN page → note (cross-document view transition) ──
+   Both pages opt in; the PIN page's heading and the note's title are both
+   named share-title, so the title glides from the centre to its place. The
+   rest of the note fades up. Root stays un-animated (see theme toggle). */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-group(share-title) {
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(share-title),
+::view-transition-new(share-title) {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  animation-duration: 620ms;
+}
+::view-transition-new(share-body) {
+  animation: 420ms var(--ease-out) 260ms both vt-rise-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(share-title),
+  ::view-transition-new(share-body) {
+    animation: none !important;
+  }
+}

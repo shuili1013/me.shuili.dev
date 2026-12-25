@@ -201,13 +201,21 @@ async function NoteArticle({
         )}
 
         <header className="mt-6 mb-2">
-          <ViewTransition name={vtName("note", note.path)} share="morph">
-            <Scramble
-              as="h1"
-              text={note.title}
-              className="block w-fit text-2xl font-bold sm:text-3xl"
-            />
-          </ViewTransition>
+          {/* On a shared link, the PIN page's heading (named share-title too)
+              glides into this title after unlocking (cross-document view
+              transition, see globals.css). */}
+          <div
+            className="w-fit"
+            style={backHref === null ? { viewTransitionName: "share-title" } : undefined}
+          >
+            <ViewTransition name={vtName("note", note.path)} share="morph">
+              <Scramble
+                as="h1"
+                text={note.title}
+                className="block w-fit text-2xl font-bold sm:text-3xl"
+              />
+            </ViewTransition>
+          </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {note.isPrivate && (
               <span className="inline-flex items-center gap-1.5">
@@ -250,7 +258,11 @@ async function NoteArticle({
           </div>
         </header>
 
-        <div id="note-body" className="mt-6">
+        <div
+          id="note-body"
+          className="mt-6"
+          style={backHref === null ? { viewTransitionName: "share-body" } : undefined}
+        >
           <MarkdownBody
             markdown={markdown}
             modelLabels={modelLabels(dict)}
